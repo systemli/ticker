@@ -18,7 +18,7 @@ name: ticker
 
 services:
   traefik:
-    image: traefik:v3.7
+    image: traefik:v3.8
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -183,7 +183,7 @@ services:
       - traefik.http.services.frontend.loadbalancer.server.port=80
 
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ticker
