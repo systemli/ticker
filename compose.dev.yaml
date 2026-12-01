@@ -18,7 +18,7 @@ name: ticker-dev
 
 services:
   traefik:
-    image: traefik:v3.7
+    image: traefik:v3.8
     command:
       - --log.level=INFO
       - --api.dashboard=true
@@ -124,7 +124,7 @@ services:
       - traefik.http.services.frontend.loadbalancer.server.port=80
 
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: ticker
       POSTGRES_USER: ticker
