@@ -163,7 +163,7 @@ services:
       - traefik.http.routers.admin.rule=Host(`${ADMIN_HOST:?set ADMIN_HOST in .env}`)
       - traefik.http.routers.admin.entrypoints=websecure
       - traefik.http.routers.admin.tls.certresolver=le
-      - traefik.http.services.admin.loadbalancer.server.port=80
+      - traefik.http.services.admin.loadbalancer.server.port=8080
 
   frontend:
     image: systemli/ticker-frontend:${FRONTEND_TAG:-latest}
@@ -180,7 +180,7 @@ services:
       - traefik.http.routers.frontend.rule=Host(`${FRONTEND_HOST:?set FRONTEND_HOST in .env}`)
       - traefik.http.routers.frontend.entrypoints=websecure
       - traefik.http.routers.frontend.tls.certresolver=le
-      - traefik.http.services.frontend.loadbalancer.server.port=80
+      - traefik.http.services.frontend.loadbalancer.server.port=8080
 
   postgres:
     image: postgres:19-alpine
