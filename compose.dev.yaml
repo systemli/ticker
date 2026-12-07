@@ -106,7 +106,7 @@ services:
       - traefik.enable=true
       - traefik.http.routers.admin.rule=Host(`admin.ticker.localhost`)
       - traefik.http.routers.admin.entrypoints=web
-      - traefik.http.services.admin.loadbalancer.server.port=80
+      - traefik.http.services.admin.loadbalancer.server.port=8080
 
   frontend:
     image: systemli/ticker-frontend:latest
@@ -121,7 +121,7 @@ services:
       - traefik.enable=true
       - traefik.http.routers.frontend.rule=Host(`ticker.localhost`)
       - traefik.http.routers.frontend.entrypoints=web
-      - traefik.http.services.frontend.loadbalancer.server.port=80
+      - traefik.http.services.frontend.loadbalancer.server.port=8080
 
   postgres:
     image: postgres:19-alpine
