@@ -86,17 +86,40 @@ func (s *SqlStorage) SaveUser(user *User) error {
 		return s.DB.Create(user).Error
 	}
 
-	// Replace all Tickers associations
-	err := s.DB.Model(user).Association("Tickers").Replace(user.Tickers)
-	if err != nil {
-		log.WithError(err).WithField("user_id", user.ID).Error("failed to replace user tickers")
-	}
+	return s.DB.Transaction(func(tx *gorm.DB) error {
+		err := tx.Omit(clause.Associations).Model(user).Updates(map[string]interface{}{
+			"email":          user.Email,
+			"is_super_admin": user.IsSuperAdmin,
+		}).Error
+		if err != nil {
+			return err
+		}
 
-	return s.DB.Session(&gorm.Session{FullSaveAssociations: true}).Model(user).Updates(user.AsMap()).Error
+		// Omit the fields of the tickers, only the assignment belongs to the user
+		return tx.Model(user).Omit("Tickers.*").Association("Tickers").Replace(user.Tickers)
+	})
+}
+
+// SaveUserPassword saves the password of an existing user and ends all sessions.
+func (s *SqlStorage) SaveUserPassword(user *User) error {
+	return s.DB.Omit(clause.Associations).Model(user).Updates(map[string]interface{}{
+		"encrypted_password": user.EncryptedPassword,
+		"session_version":    gorm.Expr("session_version + 1"),
+	}).Error
+}
+
+func (s *SqlStorage) SaveUserLastLogin(user *User) error {
+	return s.DB.Omit(clause.Associations).Model(user).Update("last_login", user.LastLogin).Error
 }
 
 func (s *SqlStorage) DeleteUser(user User) error {
-	return s.DB.Delete(&user).Error
+	return s.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&user).Association("Tickers").Clear(); err != nil {
+			return err
+		}
+
+		return tx.Delete(&user).Error
+	})
 }
 
 func (s *SqlStorage) DeleteTickerUsers(ticker *Ticker) error {
@@ -166,6 +189,11 @@ func (s *SqlStorage) FindTickerByUserAndID(user User, id int, opts ...func(*gorm
 
 func (s *SqlStorage) FindTickersByIDs(ids []int, opts ...func(*gorm.DB) *gorm.DB) ([]Ticker, error) {
 	tickers := make([]Ticker, 0)
+
+	if len(ids) == 0 {
+		return tickers, nil
+	}
+
 	db := s.prepareDb(opts...)
 	err := db.Find(&tickers, ids).Error
 
@@ -192,18 +220,44 @@ func (s *SqlStorage) FindTickerByID(id int, opts ...func(*gorm.DB) *gorm.DB) (Ti
 	return ticker, err
 }
 
+// SaveTicker creates a ticker or saves the fields of an existing one. Users, websites
+// and integrations of existing tickers have their own methods: saving them here would
+// overwrite changes made since the ticker was loaded.
 func (s *SqlStorage) SaveTicker(ticker *Ticker) error {
 	if ticker.ID == 0 {
 		return s.DB.Create(ticker).Error
 	}
 
-	// Replace all Users associations
-	err := s.DB.Model(ticker).Association("Users").Replace(ticker.Users)
-	if err != nil {
-		log.WithError(err).WithField("ticker_id", ticker.ID).Error("failed to replace ticker users")
-	}
+	return s.DB.Omit(clause.Associations).Model(ticker).Updates(ticker.AsMap()).Error
+}
 
-	return s.DB.Session(&gorm.Session{FullSaveAssociations: true}).Model(ticker).Updates(ticker.AsMap()).Error
+// SaveTickerUsers replaces the users assigned to a ticker.
+func (s *SqlStorage) SaveTickerUsers(ticker *Ticker, users []User) error {
+	return s.DB.Model(ticker).Omit("Users.*").Association("Users").Replace(users)
+}
+
+func (s *SqlStorage) SaveTelegram(ticker *Ticker) error {
+	ticker.Telegram.TickerID = ticker.ID
+
+	return s.DB.Save(&ticker.Telegram).Error
+}
+
+func (s *SqlStorage) SaveMastodon(ticker *Ticker) error {
+	ticker.Mastodon.TickerID = ticker.ID
+
+	return s.DB.Save(&ticker.Mastodon).Error
+}
+
+func (s *SqlStorage) SaveBluesky(ticker *Ticker) error {
+	ticker.Bluesky.TickerID = ticker.ID
+
+	return s.DB.Save(&ticker.Bluesky).Error
+}
+
+func (s *SqlStorage) SaveSignalGroup(ticker *Ticker) error {
+	ticker.SignalGroup.TickerID = ticker.ID
+
+	return s.DB.Save(&ticker.SignalGroup).Error
 }
 
 // DeleteTicker deletes a ticker and all associated data.

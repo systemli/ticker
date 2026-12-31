@@ -59,27 +59,16 @@ func (u *User) Authenticate(password string) bool {
 	return err == nil
 }
 
-func (u *User) UpdatePassword(password string) {
+func (u *User) UpdatePassword(password string) error {
 	pw, err := hashPassword(password)
 	if err != nil {
-		return
+		return err
 	}
 
 	u.EncryptedPassword = pw
 	u.SessionVersion++
-}
 
-func (u *User) AsMap() map[string]interface{} {
-	return map[string]interface{}{
-		"id":                 u.ID,
-		"created_at":         u.CreatedAt,
-		"updated_at":         u.UpdatedAt,
-		"last_login":         u.LastLogin,
-		"email":              u.Email,
-		"encrypted_password": u.EncryptedPassword,
-		"is_super_admin":     u.IsSuperAdmin,
-		"session_version":    u.SessionVersion,
-	}
+	return nil
 }
 
 func hashPassword(password string) (string, error) {

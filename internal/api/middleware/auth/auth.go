@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/rand"
 	"errors"
 	"net/http"
 	"time"
@@ -61,6 +62,13 @@ func remainingLifetime(data interface{}) time.Duration {
 }
 
 func Authenticator(s storage.Storage) func(c *gin.Context) (interface{}, error) {
+	// A login with an unknown email must take as long as one with a wrong password, otherwise the
+	// response time reveals which accounts exist.
+	unknownUser, err := storage.NewUser("", rand.Text())
+	if err != nil {
+		log.WithError(err).Fatal("failed to hash the password for unknown users")
+	}
+
 	return func(c *gin.Context) (interface{}, error) {
 		type login struct {
 			Username string `form:"username" json:"username" binding:"required"`
@@ -72,15 +80,16 @@ func Authenticator(s storage.Storage) func(c *gin.Context) (interface{}, error) 
 			return "", jwt.ErrMissingLoginValues
 		}
 
-		user, err := s.FindUserByEmail(form.Username, storage.WithPreload())
+		user, err := s.FindUserByEmail(form.Username)
 		if err != nil {
 			log.WithError(err).Debug("user not found")
+			unknownUser.Authenticate(form.Password)
 			return "", err
 		}
 
 		if user.Authenticate(form.Password) {
 			user.LastLogin = time.Now()
-			if err = s.SaveUser(&user); err != nil {
+			if err = s.SaveUserLastLogin(&user); err != nil {
 				log.WithError(err).Error("failed to save user")
 			}
 

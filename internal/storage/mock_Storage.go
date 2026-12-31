@@ -16,10 +16,19 @@ func NewMockStorage(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockStorage {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockStorage{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -62,7 +71,7 @@ type MockStorage_AddTickerUser_Call struct {
 // AddTickerUser is a helper method to define mock.On call
 //   - ticker *Ticker
 //   - user *User
-func (_e *MockStorage_Expecter) AddTickerUser(ticker interface{}, user interface{}) *MockStorage_AddTickerUser_Call {
+func (_e *MockStorage_Expecter) AddTickerUser(ticker any, user any) *MockStorage_AddTickerUser_Call {
 	return &MockStorage_AddTickerUser_Call{Call: _e.mock.On("AddTickerUser", ticker, user)}
 }
 
@@ -118,7 +127,7 @@ type MockStorage_DeleteBluesky_Call struct {
 
 // DeleteBluesky is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteBluesky(ticker interface{}) *MockStorage_DeleteBluesky_Call {
+func (_e *MockStorage_Expecter) DeleteBluesky(ticker any) *MockStorage_DeleteBluesky_Call {
 	return &MockStorage_DeleteBluesky_Call{Call: _e.mock.On("DeleteBluesky", ticker)}
 }
 
@@ -169,7 +178,7 @@ type MockStorage_DeleteIntegrations_Call struct {
 
 // DeleteIntegrations is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteIntegrations(ticker interface{}) *MockStorage_DeleteIntegrations_Call {
+func (_e *MockStorage_Expecter) DeleteIntegrations(ticker any) *MockStorage_DeleteIntegrations_Call {
 	return &MockStorage_DeleteIntegrations_Call{Call: _e.mock.On("DeleteIntegrations", ticker)}
 }
 
@@ -220,7 +229,7 @@ type MockStorage_DeleteMastodon_Call struct {
 
 // DeleteMastodon is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteMastodon(ticker interface{}) *MockStorage_DeleteMastodon_Call {
+func (_e *MockStorage_Expecter) DeleteMastodon(ticker any) *MockStorage_DeleteMastodon_Call {
 	return &MockStorage_DeleteMastodon_Call{Call: _e.mock.On("DeleteMastodon", ticker)}
 }
 
@@ -271,7 +280,7 @@ type MockStorage_DeleteMessage_Call struct {
 
 // DeleteMessage is a helper method to define mock.On call
 //   - message Message
-func (_e *MockStorage_Expecter) DeleteMessage(message interface{}) *MockStorage_DeleteMessage_Call {
+func (_e *MockStorage_Expecter) DeleteMessage(message any) *MockStorage_DeleteMessage_Call {
 	return &MockStorage_DeleteMessage_Call{Call: _e.mock.On("DeleteMessage", message)}
 }
 
@@ -322,7 +331,7 @@ type MockStorage_DeleteMessages_Call struct {
 
 // DeleteMessages is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteMessages(ticker interface{}) *MockStorage_DeleteMessages_Call {
+func (_e *MockStorage_Expecter) DeleteMessages(ticker any) *MockStorage_DeleteMessages_Call {
 	return &MockStorage_DeleteMessages_Call{Call: _e.mock.On("DeleteMessages", ticker)}
 }
 
@@ -373,7 +382,7 @@ type MockStorage_DeleteSignalGroup_Call struct {
 
 // DeleteSignalGroup is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteSignalGroup(ticker interface{}) *MockStorage_DeleteSignalGroup_Call {
+func (_e *MockStorage_Expecter) DeleteSignalGroup(ticker any) *MockStorage_DeleteSignalGroup_Call {
 	return &MockStorage_DeleteSignalGroup_Call{Call: _e.mock.On("DeleteSignalGroup", ticker)}
 }
 
@@ -424,7 +433,7 @@ type MockStorage_DeleteTelegram_Call struct {
 
 // DeleteTelegram is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteTelegram(ticker interface{}) *MockStorage_DeleteTelegram_Call {
+func (_e *MockStorage_Expecter) DeleteTelegram(ticker any) *MockStorage_DeleteTelegram_Call {
 	return &MockStorage_DeleteTelegram_Call{Call: _e.mock.On("DeleteTelegram", ticker)}
 }
 
@@ -475,7 +484,7 @@ type MockStorage_DeleteTicker_Call struct {
 
 // DeleteTicker is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteTicker(ticker interface{}) *MockStorage_DeleteTicker_Call {
+func (_e *MockStorage_Expecter) DeleteTicker(ticker any) *MockStorage_DeleteTicker_Call {
 	return &MockStorage_DeleteTicker_Call{Call: _e.mock.On("DeleteTicker", ticker)}
 }
 
@@ -527,7 +536,7 @@ type MockStorage_DeleteTickerUser_Call struct {
 // DeleteTickerUser is a helper method to define mock.On call
 //   - ticker *Ticker
 //   - user *User
-func (_e *MockStorage_Expecter) DeleteTickerUser(ticker interface{}, user interface{}) *MockStorage_DeleteTickerUser_Call {
+func (_e *MockStorage_Expecter) DeleteTickerUser(ticker any, user any) *MockStorage_DeleteTickerUser_Call {
 	return &MockStorage_DeleteTickerUser_Call{Call: _e.mock.On("DeleteTickerUser", ticker, user)}
 }
 
@@ -583,7 +592,7 @@ type MockStorage_DeleteTickerUsers_Call struct {
 
 // DeleteTickerUsers is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteTickerUsers(ticker interface{}) *MockStorage_DeleteTickerUsers_Call {
+func (_e *MockStorage_Expecter) DeleteTickerUsers(ticker any) *MockStorage_DeleteTickerUsers_Call {
 	return &MockStorage_DeleteTickerUsers_Call{Call: _e.mock.On("DeleteTickerUsers", ticker)}
 }
 
@@ -634,7 +643,7 @@ type MockStorage_DeleteTickerWebsites_Call struct {
 
 // DeleteTickerWebsites is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteTickerWebsites(ticker interface{}) *MockStorage_DeleteTickerWebsites_Call {
+func (_e *MockStorage_Expecter) DeleteTickerWebsites(ticker any) *MockStorage_DeleteTickerWebsites_Call {
 	return &MockStorage_DeleteTickerWebsites_Call{Call: _e.mock.On("DeleteTickerWebsites", ticker)}
 }
 
@@ -685,7 +694,7 @@ type MockStorage_DeleteUpload_Call struct {
 
 // DeleteUpload is a helper method to define mock.On call
 //   - upload Upload
-func (_e *MockStorage_Expecter) DeleteUpload(upload interface{}) *MockStorage_DeleteUpload_Call {
+func (_e *MockStorage_Expecter) DeleteUpload(upload any) *MockStorage_DeleteUpload_Call {
 	return &MockStorage_DeleteUpload_Call{Call: _e.mock.On("DeleteUpload", upload)}
 }
 
@@ -725,7 +734,7 @@ type MockStorage_DeleteUploads_Call struct {
 
 // DeleteUploads is a helper method to define mock.On call
 //   - uploads []Upload
-func (_e *MockStorage_Expecter) DeleteUploads(uploads interface{}) *MockStorage_DeleteUploads_Call {
+func (_e *MockStorage_Expecter) DeleteUploads(uploads any) *MockStorage_DeleteUploads_Call {
 	return &MockStorage_DeleteUploads_Call{Call: _e.mock.On("DeleteUploads", uploads)}
 }
 
@@ -776,7 +785,7 @@ type MockStorage_DeleteUploadsByTicker_Call struct {
 
 // DeleteUploadsByTicker is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) DeleteUploadsByTicker(ticker interface{}) *MockStorage_DeleteUploadsByTicker_Call {
+func (_e *MockStorage_Expecter) DeleteUploadsByTicker(ticker any) *MockStorage_DeleteUploadsByTicker_Call {
 	return &MockStorage_DeleteUploadsByTicker_Call{Call: _e.mock.On("DeleteUploadsByTicker", ticker)}
 }
 
@@ -827,7 +836,7 @@ type MockStorage_DeleteUser_Call struct {
 
 // DeleteUser is a helper method to define mock.On call
 //   - user User
-func (_e *MockStorage_Expecter) DeleteUser(user interface{}) *MockStorage_DeleteUser_Call {
+func (_e *MockStorage_Expecter) DeleteUser(user any) *MockStorage_DeleteUser_Call {
 	return &MockStorage_DeleteUser_Call{Call: _e.mock.On("DeleteUser", user)}
 }
 
@@ -895,9 +904,9 @@ type MockStorage_FindMessage_Call struct {
 //   - tickerID int
 //   - messageID int
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindMessage(tickerID interface{}, messageID interface{}, opts ...interface{}) *MockStorage_FindMessage_Call {
+func (_e *MockStorage_Expecter) FindMessage(tickerID any, messageID any, opts ...any) *MockStorage_FindMessage_Call {
 	return &MockStorage_FindMessage_Call{Call: _e.mock.On("FindMessage",
-		append([]interface{}{tickerID, messageID}, opts...)...)}
+		append([]any{tickerID, messageID}, opts...)...)}
 }
 
 func (_c *MockStorage_FindMessage_Call) Run(run func(tickerID int, messageID int, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindMessage_Call {
@@ -977,9 +986,9 @@ type MockStorage_FindMessagesByTicker_Call struct {
 // FindMessagesByTicker is a helper method to define mock.On call
 //   - ticker Ticker
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindMessagesByTicker(ticker interface{}, opts ...interface{}) *MockStorage_FindMessagesByTicker_Call {
+func (_e *MockStorage_Expecter) FindMessagesByTicker(ticker any, opts ...any) *MockStorage_FindMessagesByTicker_Call {
 	return &MockStorage_FindMessagesByTicker_Call{Call: _e.mock.On("FindMessagesByTicker",
-		append([]interface{}{ticker}, opts...)...)}
+		append([]any{ticker}, opts...)...)}
 }
 
 func (_c *MockStorage_FindMessagesByTicker_Call) Run(run func(ticker Ticker, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindMessagesByTicker_Call {
@@ -1055,9 +1064,9 @@ type MockStorage_FindMessagesByTickerAndPagination_Call struct {
 //   - ticker Ticker
 //   - pagination1 pagination.Pagination
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindMessagesByTickerAndPagination(ticker interface{}, pagination1 interface{}, opts ...interface{}) *MockStorage_FindMessagesByTickerAndPagination_Call {
+func (_e *MockStorage_Expecter) FindMessagesByTickerAndPagination(ticker any, pagination1 any, opts ...any) *MockStorage_FindMessagesByTickerAndPagination_Call {
 	return &MockStorage_FindMessagesByTickerAndPagination_Call{Call: _e.mock.On("FindMessagesByTickerAndPagination",
-		append([]interface{}{ticker, pagination1}, opts...)...)}
+		append([]any{ticker, pagination1}, opts...)...)}
 }
 
 func (_c *MockStorage_FindMessagesByTickerAndPagination_Call) Run(run func(ticker Ticker, pagination1 pagination.Pagination, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindMessagesByTickerAndPagination_Call {
@@ -1135,9 +1144,9 @@ type MockStorage_FindTickerByID_Call struct {
 // FindTickerByID is a helper method to define mock.On call
 //   - id int
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindTickerByID(id interface{}, opts ...interface{}) *MockStorage_FindTickerByID_Call {
+func (_e *MockStorage_Expecter) FindTickerByID(id any, opts ...any) *MockStorage_FindTickerByID_Call {
 	return &MockStorage_FindTickerByID_Call{Call: _e.mock.On("FindTickerByID",
-		append([]interface{}{id}, opts...)...)}
+		append([]any{id}, opts...)...)}
 }
 
 func (_c *MockStorage_FindTickerByID_Call) Run(run func(id int, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindTickerByID_Call {
@@ -1210,9 +1219,9 @@ type MockStorage_FindTickerByOrigin_Call struct {
 // FindTickerByOrigin is a helper method to define mock.On call
 //   - origin string
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindTickerByOrigin(origin interface{}, opts ...interface{}) *MockStorage_FindTickerByOrigin_Call {
+func (_e *MockStorage_Expecter) FindTickerByOrigin(origin any, opts ...any) *MockStorage_FindTickerByOrigin_Call {
 	return &MockStorage_FindTickerByOrigin_Call{Call: _e.mock.On("FindTickerByOrigin",
-		append([]interface{}{origin}, opts...)...)}
+		append([]any{origin}, opts...)...)}
 }
 
 func (_c *MockStorage_FindTickerByOrigin_Call) Run(run func(origin string, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindTickerByOrigin_Call {
@@ -1286,9 +1295,9 @@ type MockStorage_FindTickerByUserAndID_Call struct {
 //   - user User
 //   - id int
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindTickerByUserAndID(user interface{}, id interface{}, opts ...interface{}) *MockStorage_FindTickerByUserAndID_Call {
+func (_e *MockStorage_Expecter) FindTickerByUserAndID(user any, id any, opts ...any) *MockStorage_FindTickerByUserAndID_Call {
 	return &MockStorage_FindTickerByUserAndID_Call{Call: _e.mock.On("FindTickerByUserAndID",
-		append([]interface{}{user, id}, opts...)...)}
+		append([]any{user, id}, opts...)...)}
 }
 
 func (_c *MockStorage_FindTickerByUserAndID_Call) Run(run func(user User, id int, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindTickerByUserAndID_Call {
@@ -1368,9 +1377,9 @@ type MockStorage_FindTickersByIDs_Call struct {
 // FindTickersByIDs is a helper method to define mock.On call
 //   - ids []int
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindTickersByIDs(ids interface{}, opts ...interface{}) *MockStorage_FindTickersByIDs_Call {
+func (_e *MockStorage_Expecter) FindTickersByIDs(ids any, opts ...any) *MockStorage_FindTickersByIDs_Call {
 	return &MockStorage_FindTickersByIDs_Call{Call: _e.mock.On("FindTickersByIDs",
-		append([]interface{}{ids}, opts...)...)}
+		append([]any{ids}, opts...)...)}
 }
 
 func (_c *MockStorage_FindTickersByIDs_Call) Run(run func(ids []int, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindTickersByIDs_Call {
@@ -1446,9 +1455,9 @@ type MockStorage_FindTickersByUser_Call struct {
 //   - user User
 //   - filter TickerFilter
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindTickersByUser(user interface{}, filter interface{}, opts ...interface{}) *MockStorage_FindTickersByUser_Call {
+func (_e *MockStorage_Expecter) FindTickersByUser(user any, filter any, opts ...any) *MockStorage_FindTickersByUser_Call {
 	return &MockStorage_FindTickersByUser_Call{Call: _e.mock.On("FindTickersByUser",
-		append([]interface{}{user, filter}, opts...)...)}
+		append([]any{user, filter}, opts...)...)}
 }
 
 func (_c *MockStorage_FindTickersByUser_Call) Run(run func(user User, filter TickerFilter, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindTickersByUser_Call {
@@ -1519,7 +1528,7 @@ type MockStorage_FindUploadByUUID_Call struct {
 
 // FindUploadByUUID is a helper method to define mock.On call
 //   - uuid string
-func (_e *MockStorage_Expecter) FindUploadByUUID(uuid interface{}) *MockStorage_FindUploadByUUID_Call {
+func (_e *MockStorage_Expecter) FindUploadByUUID(uuid any) *MockStorage_FindUploadByUUID_Call {
 	return &MockStorage_FindUploadByUUID_Call{Call: _e.mock.On("FindUploadByUUID", uuid)}
 }
 
@@ -1581,7 +1590,7 @@ type MockStorage_FindUploadsByIDs_Call struct {
 
 // FindUploadsByIDs is a helper method to define mock.On call
 //   - ids []int
-func (_e *MockStorage_Expecter) FindUploadsByIDs(ids interface{}) *MockStorage_FindUploadsByIDs_Call {
+func (_e *MockStorage_Expecter) FindUploadsByIDs(ids any) *MockStorage_FindUploadsByIDs_Call {
 	return &MockStorage_FindUploadsByIDs_Call{Call: _e.mock.On("FindUploadsByIDs", ids)}
 }
 
@@ -1648,9 +1657,9 @@ type MockStorage_FindUserByEmail_Call struct {
 // FindUserByEmail is a helper method to define mock.On call
 //   - email string
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindUserByEmail(email interface{}, opts ...interface{}) *MockStorage_FindUserByEmail_Call {
+func (_e *MockStorage_Expecter) FindUserByEmail(email any, opts ...any) *MockStorage_FindUserByEmail_Call {
 	return &MockStorage_FindUserByEmail_Call{Call: _e.mock.On("FindUserByEmail",
-		append([]interface{}{email}, opts...)...)}
+		append([]any{email}, opts...)...)}
 }
 
 func (_c *MockStorage_FindUserByEmail_Call) Run(run func(email string, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindUserByEmail_Call {
@@ -1723,9 +1732,9 @@ type MockStorage_FindUserByID_Call struct {
 // FindUserByID is a helper method to define mock.On call
 //   - id int
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindUserByID(id interface{}, opts ...interface{}) *MockStorage_FindUserByID_Call {
+func (_e *MockStorage_Expecter) FindUserByID(id any, opts ...any) *MockStorage_FindUserByID_Call {
 	return &MockStorage_FindUserByID_Call{Call: _e.mock.On("FindUserByID",
-		append([]interface{}{id}, opts...)...)}
+		append([]any{id}, opts...)...)}
 }
 
 func (_c *MockStorage_FindUserByID_Call) Run(run func(id int, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindUserByID_Call {
@@ -1800,9 +1809,9 @@ type MockStorage_FindUsers_Call struct {
 // FindUsers is a helper method to define mock.On call
 //   - filter UserFilter
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindUsers(filter interface{}, opts ...interface{}) *MockStorage_FindUsers_Call {
+func (_e *MockStorage_Expecter) FindUsers(filter any, opts ...any) *MockStorage_FindUsers_Call {
 	return &MockStorage_FindUsers_Call{Call: _e.mock.On("FindUsers",
-		append([]interface{}{filter}, opts...)...)}
+		append([]any{filter}, opts...)...)}
 }
 
 func (_c *MockStorage_FindUsers_Call) Run(run func(filter UserFilter, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindUsers_Call {
@@ -1877,9 +1886,9 @@ type MockStorage_FindUsersByIDs_Call struct {
 // FindUsersByIDs is a helper method to define mock.On call
 //   - ids []int
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindUsersByIDs(ids interface{}, opts ...interface{}) *MockStorage_FindUsersByIDs_Call {
+func (_e *MockStorage_Expecter) FindUsersByIDs(ids any, opts ...any) *MockStorage_FindUsersByIDs_Call {
 	return &MockStorage_FindUsersByIDs_Call{Call: _e.mock.On("FindUsersByIDs",
-		append([]interface{}{ids}, opts...)...)}
+		append([]any{ids}, opts...)...)}
 }
 
 func (_c *MockStorage_FindUsersByIDs_Call) Run(run func(ids []int, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindUsersByIDs_Call {
@@ -1954,9 +1963,9 @@ type MockStorage_FindUsersByTicker_Call struct {
 // FindUsersByTicker is a helper method to define mock.On call
 //   - ticker Ticker
 //   - opts ...func(*gorm.DB) *gorm.DB
-func (_e *MockStorage_Expecter) FindUsersByTicker(ticker interface{}, opts ...interface{}) *MockStorage_FindUsersByTicker_Call {
+func (_e *MockStorage_Expecter) FindUsersByTicker(ticker any, opts ...any) *MockStorage_FindUsersByTicker_Call {
 	return &MockStorage_FindUsersByTicker_Call{Call: _e.mock.On("FindUsersByTicker",
-		append([]interface{}{ticker}, opts...)...)}
+		append([]any{ticker}, opts...)...)}
 }
 
 func (_c *MockStorage_FindUsersByTicker_Call) Run(run func(ticker Ticker, opts ...func(*gorm.DB) *gorm.DB)) *MockStorage_FindUsersByTicker_Call {
@@ -2145,7 +2154,7 @@ type MockStorage_ResetTicker_Call struct {
 
 // ResetTicker is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) ResetTicker(ticker interface{}) *MockStorage_ResetTicker_Call {
+func (_e *MockStorage_Expecter) ResetTicker(ticker any) *MockStorage_ResetTicker_Call {
 	return &MockStorage_ResetTicker_Call{Call: _e.mock.On("ResetTicker", ticker)}
 }
 
@@ -2168,6 +2177,57 @@ func (_c *MockStorage_ResetTicker_Call) Return(err error) *MockStorage_ResetTick
 }
 
 func (_c *MockStorage_ResetTicker_Call) RunAndReturn(run func(ticker *Ticker) error) *MockStorage_ResetTicker_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveBluesky provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveBluesky(ticker *Ticker) error {
+	ret := _mock.Called(ticker)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveBluesky")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*Ticker) error); ok {
+		r0 = returnFunc(ticker)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveBluesky_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveBluesky'
+type MockStorage_SaveBluesky_Call struct {
+	*mock.Call
+}
+
+// SaveBluesky is a helper method to define mock.On call
+//   - ticker *Ticker
+func (_e *MockStorage_Expecter) SaveBluesky(ticker any) *MockStorage_SaveBluesky_Call {
+	return &MockStorage_SaveBluesky_Call{Call: _e.mock.On("SaveBluesky", ticker)}
+}
+
+func (_c *MockStorage_SaveBluesky_Call) Run(run func(ticker *Ticker)) *MockStorage_SaveBluesky_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *Ticker
+		if args[0] != nil {
+			arg0 = args[0].(*Ticker)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveBluesky_Call) Return(err error) *MockStorage_SaveBluesky_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveBluesky_Call) RunAndReturn(run func(ticker *Ticker) error) *MockStorage_SaveBluesky_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2196,7 +2256,7 @@ type MockStorage_SaveInactiveSettings_Call struct {
 
 // SaveInactiveSettings is a helper method to define mock.On call
 //   - inactiveSettings InactiveSettings
-func (_e *MockStorage_Expecter) SaveInactiveSettings(inactiveSettings interface{}) *MockStorage_SaveInactiveSettings_Call {
+func (_e *MockStorage_Expecter) SaveInactiveSettings(inactiveSettings any) *MockStorage_SaveInactiveSettings_Call {
 	return &MockStorage_SaveInactiveSettings_Call{Call: _e.mock.On("SaveInactiveSettings", inactiveSettings)}
 }
 
@@ -2219,6 +2279,57 @@ func (_c *MockStorage_SaveInactiveSettings_Call) Return(err error) *MockStorage_
 }
 
 func (_c *MockStorage_SaveInactiveSettings_Call) RunAndReturn(run func(inactiveSettings InactiveSettings) error) *MockStorage_SaveInactiveSettings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveMastodon provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveMastodon(ticker *Ticker) error {
+	ret := _mock.Called(ticker)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveMastodon")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*Ticker) error); ok {
+		r0 = returnFunc(ticker)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveMastodon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveMastodon'
+type MockStorage_SaveMastodon_Call struct {
+	*mock.Call
+}
+
+// SaveMastodon is a helper method to define mock.On call
+//   - ticker *Ticker
+func (_e *MockStorage_Expecter) SaveMastodon(ticker any) *MockStorage_SaveMastodon_Call {
+	return &MockStorage_SaveMastodon_Call{Call: _e.mock.On("SaveMastodon", ticker)}
+}
+
+func (_c *MockStorage_SaveMastodon_Call) Run(run func(ticker *Ticker)) *MockStorage_SaveMastodon_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *Ticker
+		if args[0] != nil {
+			arg0 = args[0].(*Ticker)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveMastodon_Call) Return(err error) *MockStorage_SaveMastodon_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveMastodon_Call) RunAndReturn(run func(ticker *Ticker) error) *MockStorage_SaveMastodon_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2247,7 +2358,7 @@ type MockStorage_SaveMessage_Call struct {
 
 // SaveMessage is a helper method to define mock.On call
 //   - message *Message
-func (_e *MockStorage_Expecter) SaveMessage(message interface{}) *MockStorage_SaveMessage_Call {
+func (_e *MockStorage_Expecter) SaveMessage(message any) *MockStorage_SaveMessage_Call {
 	return &MockStorage_SaveMessage_Call{Call: _e.mock.On("SaveMessage", message)}
 }
 
@@ -2270,6 +2381,57 @@ func (_c *MockStorage_SaveMessage_Call) Return(err error) *MockStorage_SaveMessa
 }
 
 func (_c *MockStorage_SaveMessage_Call) RunAndReturn(run func(message *Message) error) *MockStorage_SaveMessage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveSignalGroup provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveSignalGroup(ticker *Ticker) error {
+	ret := _mock.Called(ticker)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveSignalGroup")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*Ticker) error); ok {
+		r0 = returnFunc(ticker)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveSignalGroup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSignalGroup'
+type MockStorage_SaveSignalGroup_Call struct {
+	*mock.Call
+}
+
+// SaveSignalGroup is a helper method to define mock.On call
+//   - ticker *Ticker
+func (_e *MockStorage_Expecter) SaveSignalGroup(ticker any) *MockStorage_SaveSignalGroup_Call {
+	return &MockStorage_SaveSignalGroup_Call{Call: _e.mock.On("SaveSignalGroup", ticker)}
+}
+
+func (_c *MockStorage_SaveSignalGroup_Call) Run(run func(ticker *Ticker)) *MockStorage_SaveSignalGroup_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *Ticker
+		if args[0] != nil {
+			arg0 = args[0].(*Ticker)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveSignalGroup_Call) Return(err error) *MockStorage_SaveSignalGroup_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveSignalGroup_Call) RunAndReturn(run func(ticker *Ticker) error) *MockStorage_SaveSignalGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2298,7 +2460,7 @@ type MockStorage_SaveSignalGroupSettings_Call struct {
 
 // SaveSignalGroupSettings is a helper method to define mock.On call
 //   - signalGroupSettings SignalGroupSettings
-func (_e *MockStorage_Expecter) SaveSignalGroupSettings(signalGroupSettings interface{}) *MockStorage_SaveSignalGroupSettings_Call {
+func (_e *MockStorage_Expecter) SaveSignalGroupSettings(signalGroupSettings any) *MockStorage_SaveSignalGroupSettings_Call {
 	return &MockStorage_SaveSignalGroupSettings_Call{Call: _e.mock.On("SaveSignalGroupSettings", signalGroupSettings)}
 }
 
@@ -2321,6 +2483,57 @@ func (_c *MockStorage_SaveSignalGroupSettings_Call) Return(err error) *MockStora
 }
 
 func (_c *MockStorage_SaveSignalGroupSettings_Call) RunAndReturn(run func(signalGroupSettings SignalGroupSettings) error) *MockStorage_SaveSignalGroupSettings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveTelegram provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveTelegram(ticker *Ticker) error {
+	ret := _mock.Called(ticker)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveTelegram")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*Ticker) error); ok {
+		r0 = returnFunc(ticker)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveTelegram_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveTelegram'
+type MockStorage_SaveTelegram_Call struct {
+	*mock.Call
+}
+
+// SaveTelegram is a helper method to define mock.On call
+//   - ticker *Ticker
+func (_e *MockStorage_Expecter) SaveTelegram(ticker any) *MockStorage_SaveTelegram_Call {
+	return &MockStorage_SaveTelegram_Call{Call: _e.mock.On("SaveTelegram", ticker)}
+}
+
+func (_c *MockStorage_SaveTelegram_Call) Run(run func(ticker *Ticker)) *MockStorage_SaveTelegram_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *Ticker
+		if args[0] != nil {
+			arg0 = args[0].(*Ticker)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveTelegram_Call) Return(err error) *MockStorage_SaveTelegram_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveTelegram_Call) RunAndReturn(run func(ticker *Ticker) error) *MockStorage_SaveTelegram_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2349,7 +2562,7 @@ type MockStorage_SaveTelegramSettings_Call struct {
 
 // SaveTelegramSettings is a helper method to define mock.On call
 //   - telegramSettings TelegramSettings
-func (_e *MockStorage_Expecter) SaveTelegramSettings(telegramSettings interface{}) *MockStorage_SaveTelegramSettings_Call {
+func (_e *MockStorage_Expecter) SaveTelegramSettings(telegramSettings any) *MockStorage_SaveTelegramSettings_Call {
 	return &MockStorage_SaveTelegramSettings_Call{Call: _e.mock.On("SaveTelegramSettings", telegramSettings)}
 }
 
@@ -2400,7 +2613,7 @@ type MockStorage_SaveTicker_Call struct {
 
 // SaveTicker is a helper method to define mock.On call
 //   - ticker *Ticker
-func (_e *MockStorage_Expecter) SaveTicker(ticker interface{}) *MockStorage_SaveTicker_Call {
+func (_e *MockStorage_Expecter) SaveTicker(ticker any) *MockStorage_SaveTicker_Call {
 	return &MockStorage_SaveTicker_Call{Call: _e.mock.On("SaveTicker", ticker)}
 }
 
@@ -2423,6 +2636,63 @@ func (_c *MockStorage_SaveTicker_Call) Return(err error) *MockStorage_SaveTicker
 }
 
 func (_c *MockStorage_SaveTicker_Call) RunAndReturn(run func(ticker *Ticker) error) *MockStorage_SaveTicker_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveTickerUsers provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveTickerUsers(ticker *Ticker, users []User) error {
+	ret := _mock.Called(ticker, users)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveTickerUsers")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*Ticker, []User) error); ok {
+		r0 = returnFunc(ticker, users)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveTickerUsers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveTickerUsers'
+type MockStorage_SaveTickerUsers_Call struct {
+	*mock.Call
+}
+
+// SaveTickerUsers is a helper method to define mock.On call
+//   - ticker *Ticker
+//   - users []User
+func (_e *MockStorage_Expecter) SaveTickerUsers(ticker any, users any) *MockStorage_SaveTickerUsers_Call {
+	return &MockStorage_SaveTickerUsers_Call{Call: _e.mock.On("SaveTickerUsers", ticker, users)}
+}
+
+func (_c *MockStorage_SaveTickerUsers_Call) Run(run func(ticker *Ticker, users []User)) *MockStorage_SaveTickerUsers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *Ticker
+		if args[0] != nil {
+			arg0 = args[0].(*Ticker)
+		}
+		var arg1 []User
+		if args[1] != nil {
+			arg1 = args[1].([]User)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveTickerUsers_Call) Return(err error) *MockStorage_SaveTickerUsers_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveTickerUsers_Call) RunAndReturn(run func(ticker *Ticker, users []User) error) *MockStorage_SaveTickerUsers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2452,7 +2722,7 @@ type MockStorage_SaveTickerWebsites_Call struct {
 // SaveTickerWebsites is a helper method to define mock.On call
 //   - ticker *Ticker
 //   - websites []TickerWebsite
-func (_e *MockStorage_Expecter) SaveTickerWebsites(ticker interface{}, websites interface{}) *MockStorage_SaveTickerWebsites_Call {
+func (_e *MockStorage_Expecter) SaveTickerWebsites(ticker any, websites any) *MockStorage_SaveTickerWebsites_Call {
 	return &MockStorage_SaveTickerWebsites_Call{Call: _e.mock.On("SaveTickerWebsites", ticker, websites)}
 }
 
@@ -2508,7 +2778,7 @@ type MockStorage_SaveUpload_Call struct {
 
 // SaveUpload is a helper method to define mock.On call
 //   - upload *Upload
-func (_e *MockStorage_Expecter) SaveUpload(upload interface{}) *MockStorage_SaveUpload_Call {
+func (_e *MockStorage_Expecter) SaveUpload(upload any) *MockStorage_SaveUpload_Call {
 	return &MockStorage_SaveUpload_Call{Call: _e.mock.On("SaveUpload", upload)}
 }
 
@@ -2559,7 +2829,7 @@ type MockStorage_SaveUser_Call struct {
 
 // SaveUser is a helper method to define mock.On call
 //   - user *User
-func (_e *MockStorage_Expecter) SaveUser(user interface{}) *MockStorage_SaveUser_Call {
+func (_e *MockStorage_Expecter) SaveUser(user any) *MockStorage_SaveUser_Call {
 	return &MockStorage_SaveUser_Call{Call: _e.mock.On("SaveUser", user)}
 }
 
@@ -2582,6 +2852,108 @@ func (_c *MockStorage_SaveUser_Call) Return(err error) *MockStorage_SaveUser_Cal
 }
 
 func (_c *MockStorage_SaveUser_Call) RunAndReturn(run func(user *User) error) *MockStorage_SaveUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveUserLastLogin provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveUserLastLogin(user *User) error {
+	ret := _mock.Called(user)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveUserLastLogin")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*User) error); ok {
+		r0 = returnFunc(user)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveUserLastLogin_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveUserLastLogin'
+type MockStorage_SaveUserLastLogin_Call struct {
+	*mock.Call
+}
+
+// SaveUserLastLogin is a helper method to define mock.On call
+//   - user *User
+func (_e *MockStorage_Expecter) SaveUserLastLogin(user any) *MockStorage_SaveUserLastLogin_Call {
+	return &MockStorage_SaveUserLastLogin_Call{Call: _e.mock.On("SaveUserLastLogin", user)}
+}
+
+func (_c *MockStorage_SaveUserLastLogin_Call) Run(run func(user *User)) *MockStorage_SaveUserLastLogin_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *User
+		if args[0] != nil {
+			arg0 = args[0].(*User)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveUserLastLogin_Call) Return(err error) *MockStorage_SaveUserLastLogin_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveUserLastLogin_Call) RunAndReturn(run func(user *User) error) *MockStorage_SaveUserLastLogin_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveUserPassword provides a mock function for the type MockStorage
+func (_mock *MockStorage) SaveUserPassword(user *User) error {
+	ret := _mock.Called(user)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveUserPassword")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*User) error); ok {
+		r0 = returnFunc(user)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStorage_SaveUserPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveUserPassword'
+type MockStorage_SaveUserPassword_Call struct {
+	*mock.Call
+}
+
+// SaveUserPassword is a helper method to define mock.On call
+//   - user *User
+func (_e *MockStorage_Expecter) SaveUserPassword(user any) *MockStorage_SaveUserPassword_Call {
+	return &MockStorage_SaveUserPassword_Call{Call: _e.mock.On("SaveUserPassword", user)}
+}
+
+func (_c *MockStorage_SaveUserPassword_Call) Run(run func(user *User)) *MockStorage_SaveUserPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *User
+		if args[0] != nil {
+			arg0 = args[0].(*User)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_SaveUserPassword_Call) Return(err error) *MockStorage_SaveUserPassword_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStorage_SaveUserPassword_Call) RunAndReturn(run func(user *User) error) *MockStorage_SaveUserPassword_Call {
 	_c.Call.Return(run)
 	return _c
 }

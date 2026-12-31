@@ -128,14 +128,14 @@ func (h *handler) PutTicker(c *gin.Context) {
 		return
 	}
 
-	// An unreachable bridge must not prevent editing the ticker
-	_ = h.bridges.Update(ticker)
-
 	err = h.storage.SaveTicker(&ticker)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
 	}
+
+	// An unreachable bridge must not prevent editing the ticker
+	_ = h.bridges.Update(ticker)
 
 	h.ClearTickerCache(&ticker)
 
@@ -166,14 +166,13 @@ func (h *handler) PutTickerUsers(c *gin.Context) {
 		return
 	}
 
-	ticker.Users = users
-	err = h.storage.SaveTicker(&ticker)
+	err = h.storage.SaveTickerUsers(&ticker, users)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
 	}
 
-	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"users": response.UsersResponse(ticker.Users)}))
+	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"users": response.UsersResponse(users)}))
 }
 
 func (h *handler) PutTickerWebsites(c *gin.Context) {
@@ -256,7 +255,7 @@ func (h *handler) PutTickerTelegram(c *gin.Context) {
 		ticker.Telegram.ChannelName = body.ChannelName
 	}
 
-	err = h.storage.SaveTicker(&ticker)
+	err = h.storage.SaveTelegram(&ticker)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
@@ -322,7 +321,7 @@ func (h *handler) PutTickerMastodon(c *gin.Context) {
 
 	ticker.Mastodon.Active = body.Active
 
-	err = h.storage.SaveTicker(&ticker)
+	err = h.storage.SaveMastodon(&ticker)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
@@ -374,7 +373,7 @@ func (h *handler) PutTickerBluesky(c *gin.Context) {
 	ticker.Bluesky.Active = body.Active
 	ticker.Bluesky.ReplyRestriction = body.ReplyRestriction
 
-	err = h.storage.SaveTicker(&ticker)
+	err = h.storage.SaveBluesky(&ticker)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
@@ -425,7 +424,7 @@ func (h *handler) PutTickerSignalGroup(c *gin.Context) {
 	}
 	ticker.SignalGroup.Active = body.Active
 
-	err = h.storage.SaveTicker(&ticker)
+	err = h.storage.SaveSignalGroup(&ticker)
 	if err != nil {
 		if created {
 			if endErr := groupClient.EndGroup(ticker.SignalGroup.GroupID); endErr != nil {

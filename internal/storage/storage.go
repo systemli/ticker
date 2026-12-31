@@ -15,6 +15,8 @@ type Storage interface {
 	FindUserByEmail(email string, opts ...func(*gorm.DB) *gorm.DB) (User, error)
 	FindUsersByTicker(ticker Ticker, opts ...func(*gorm.DB) *gorm.DB) ([]User, error)
 	SaveUser(user *User) error
+	SaveUserPassword(user *User) error
+	SaveUserLastLogin(user *User) error
 	DeleteUser(user User) error
 	DeleteTickerUsers(ticker *Ticker) error
 	DeleteTickerUser(ticker *Ticker, user *User) error
@@ -25,6 +27,11 @@ type Storage interface {
 	FindTickerByOrigin(origin string, opts ...func(*gorm.DB) *gorm.DB) (Ticker, error)
 	FindTickerByID(id int, opts ...func(*gorm.DB) *gorm.DB) (Ticker, error)
 	SaveTicker(ticker *Ticker) error
+	SaveTickerUsers(ticker *Ticker, users []User) error
+	SaveTelegram(ticker *Ticker) error
+	SaveMastodon(ticker *Ticker) error
+	SaveBluesky(ticker *Ticker) error
+	SaveSignalGroup(ticker *Ticker) error
 	DeleteTicker(ticker *Ticker) error
 	SaveTickerWebsites(ticker *Ticker, websites []TickerWebsite) error
 	DeleteTickerWebsites(ticker *Ticker) error

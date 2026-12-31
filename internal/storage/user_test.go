@@ -25,11 +25,11 @@ func TestUserUpdatePassword(t *testing.T) {
 	assert.Nil(t, err)
 
 	oldEncPassword := user.EncryptedPassword
-	user.UpdatePassword("newPassword")
+	assert.NoError(t, user.UpdatePassword("newPassword"))
 	assert.NotEqual(t, oldEncPassword, user.EncryptedPassword)
 
-	user.UpdatePassword(TooLongPassword)
-	assert.NotEqual(t, oldEncPassword, user.EncryptedPassword)
+	assert.Error(t, user.UpdatePassword(TooLongPassword))
+	assert.True(t, user.Authenticate("newPassword"))
 }
 
 func TestNewUser(t *testing.T) {

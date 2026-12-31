@@ -299,6 +299,149 @@ func (s *SqlStorageTestSuite) TestSaveUser() {
 	})
 }
 
+func (s *SqlStorageTestSuite) TestSavesKeepChangesOfOthers() {
+	user, err := NewUser("user@example.org", "password")
+	s.NoError(err)
+	user.IsSuperAdmin = true
+	s.NoError(s.store.SaveUser(&user))
+
+	ticker := Ticker{
+		Title:       "Title",
+		Description: "Description",
+		Active:      true,
+		Mastodon:    TickerMastodon{Token: "token", Secret: "secret", AccessToken: "access"},
+		Websites:    []TickerWebsite{{Origin: "https://example.org"}},
+	}
+	s.NoError(s.store.SaveTicker(&ticker))
+	s.NoError(s.store.SaveTickerUsers(&ticker, []User{user}))
+
+	s.Run("saving a user keeps the assigned tickers unchanged", func() {
+		user.Tickers = []Ticker{{ID: ticker.ID, Title: "Title"}}
+		s.NoError(s.store.SaveUser(&user))
+
+		found, err := s.store.FindTickerByID(ticker.ID, WithPreload())
+		s.NoError(err)
+		s.True(found.Active)
+		s.Equal("Description", found.Description)
+		s.True(found.Mastodon.Connected())
+		s.Len(found.Users, 1)
+	})
+
+	s.Run("outdated users do not restore passwords and permissions", func() {
+		outdated, err := s.store.FindUserByID(user.ID, WithTickers())
+		s.NoError(err)
+
+		changed := outdated
+		changed.IsSuperAdmin = false
+		changed.Tickers = nil
+		s.NoError(s.store.SaveUser(&changed))
+		s.NoError(changed.UpdatePassword("new password"))
+		s.NoError(s.store.SaveUserPassword(&changed))
+
+		s.NoError(s.store.SaveUserLastLogin(&outdated))
+		found, err := s.store.FindUserByID(user.ID, WithTickers())
+		s.NoError(err)
+		s.False(found.IsSuperAdmin)
+		s.Empty(found.Tickers)
+		s.True(found.Authenticate("new password"))
+		s.Equal(1, found.SessionVersion)
+
+		s.NoError(outdated.UpdatePassword("other password"))
+		s.NoError(s.store.SaveUserPassword(&outdated))
+		found, err = s.store.FindUserByID(user.ID, WithTickers())
+		s.NoError(err)
+		s.False(found.IsSuperAdmin)
+		s.Empty(found.Tickers)
+		s.Equal(2, found.SessionVersion)
+
+		s.NoError(s.store.SaveUser(&outdated))
+		found, err = s.store.FindUserByID(user.ID)
+		s.NoError(err)
+		s.True(found.Authenticate("other password"))
+		s.Equal(2, found.SessionVersion)
+	})
+
+	s.Run("outdated tickers do not restore users, websites and integrations", func() {
+		s.NoError(s.store.SaveTickerUsers(&ticker, []User{user}))
+		outdated, err := s.store.FindTickerByID(ticker.ID, WithPreload())
+		s.NoError(err)
+		s.Len(outdated.Users, 1)
+
+		current := outdated
+		s.NoError(s.store.SaveTickerUsers(&current, nil))
+		s.NoError(s.store.DeleteTickerWebsites(&current))
+		s.NoError(s.store.DeleteMastodon(&current))
+
+		outdated.Title = "New title"
+		s.NoError(s.store.SaveTicker(&outdated))
+
+		found, err := s.store.FindTickerByID(ticker.ID, WithPreload())
+		s.NoError(err)
+		s.Equal("New title", found.Title)
+		s.Empty(found.Users)
+		s.Empty(found.Websites)
+		s.False(found.Mastodon.Connected())
+	})
+}
+
+func (s *SqlStorageTestSuite) TestSaveIntegrations() {
+	ticker := Ticker{Title: "Title"}
+	s.NoError(s.store.SaveTicker(&ticker))
+
+	// Saving twice must update the rows instead of adding new ones
+	for _, active := range []bool{true, false} {
+		ticker.Telegram.ChannelName = "@channel"
+		ticker.Telegram.Active = active
+		s.NoError(s.store.SaveTelegram(&ticker))
+		ticker.Mastodon.Server = "https://example.org"
+		ticker.Mastodon.Active = active
+		s.NoError(s.store.SaveMastodon(&ticker))
+		ticker.Bluesky.Handle = "handle"
+		ticker.Bluesky.Active = active
+		s.NoError(s.store.SaveBluesky(&ticker))
+		ticker.SignalGroup.GroupID = "group"
+		ticker.SignalGroup.Active = active
+		s.NoError(s.store.SaveSignalGroup(&ticker))
+
+		found, err := s.store.FindTickerByID(ticker.ID, WithPreload())
+		s.NoError(err)
+		s.Equal("@channel", found.Telegram.ChannelName)
+		s.Equal(active, found.Telegram.Active)
+		s.Equal("https://example.org", found.Mastodon.Server)
+		s.Equal(active, found.Mastodon.Active)
+		s.Equal("handle", found.Bluesky.Handle)
+		s.Equal(active, found.Bluesky.Active)
+		s.Equal("group", found.SignalGroup.GroupID)
+		s.Equal(active, found.SignalGroup.Active)
+	}
+
+	for _, model := range []any{&TickerTelegram{}, &TickerMastodon{}, &TickerBluesky{}, &TickerSignalGroup{}} {
+		var count int64
+		s.NoError(s.db.Model(model).Count(&count).Error)
+		s.Equal(int64(1), count)
+	}
+}
+
+func (s *SqlStorageTestSuite) TestDeleteUserWithTickers() {
+	db, err := gorm.Open(sqlite.Open("file:foreignkeys?mode=memory&cache=shared&_foreign_keys=on"), &gorm.Config{TranslateError: true})
+	s.NoError(err)
+	s.NoError(db.AutoMigrate(&Ticker{}, &User{}))
+	store := NewSqlStorage(db, "/uploads")
+
+	user, err := NewUser("user@example.org", "password")
+	s.NoError(err)
+	user.Tickers = []Ticker{{Title: "Title"}}
+	s.NoError(store.SaveUser(&user))
+
+	s.NoError(store.DeleteUser(user))
+
+	_, err = store.FindUserByID(user.ID)
+	s.ErrorIs(err, gorm.ErrRecordNotFound)
+
+	_, err = store.FindTickerByID(user.Tickers[0].ID)
+	s.NoError(err)
+}
+
 func (s *SqlStorageTestSuite) TestDeleteUser() {
 	s.Run("when user does not exist", func() {
 		user := User{ID: 1}
@@ -704,8 +847,7 @@ func (s *SqlStorageTestSuite) TestSaveTicker() {
 		err = s.db.Create(&user).Error
 		s.NoError(err)
 
-		ticker.Users = append(ticker.Users, user)
-		err = s.store.SaveTicker(&ticker)
+		err = s.store.SaveTickerUsers(&ticker, []User{user})
 		s.NoError(err)
 
 		ticker, err = s.store.FindTickerByID(ticker.ID, WithPreload())
@@ -714,8 +856,7 @@ func (s *SqlStorageTestSuite) TestSaveTicker() {
 	})
 
 	s.Run("when ticker removes users", func() {
-		ticker.Users = []User{}
-		err := s.store.SaveTicker(&ticker)
+		err := s.store.SaveTickerUsers(&ticker, []User{})
 		s.NoError(err)
 
 		ticker, err = s.store.FindTickerByID(ticker.ID, WithPreload())
@@ -836,8 +977,10 @@ func (s *SqlStorageTestSuite) TestResetTicker() {
 		ticker.Bluesky = TickerBluesky{Active: true, AppKey: "app_key"}
 		ticker.SignalGroup = TickerSignalGroup{Active: true, GroupID: "group_id", GroupInviteLink: "group_invite_link"}
 
-		err = s.store.SaveTicker(ticker)
-		s.NoError(err)
+		s.NoError(s.store.SaveTelegram(ticker))
+		s.NoError(s.store.SaveMastodon(ticker))
+		s.NoError(s.store.SaveBluesky(ticker))
+		s.NoError(s.store.SaveSignalGroup(ticker))
 
 		s.store.DB.Model(&TickerTelegram{}).Where("ticker_id = ?", ticker.ID).Count(&telegramCount)
 		s.store.DB.Model(&TickerMastodon{}).Where("ticker_id = ?", ticker.ID).Count(&mastodonCount)

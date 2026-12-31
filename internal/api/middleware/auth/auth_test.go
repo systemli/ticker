@@ -58,7 +58,7 @@ func (s *AuthTestSuite) TestAuthenticator() {
 
 		mockStorage := &storage.MockStorage{}
 		mockStorage.On("FindUserByEmail", mock.Anything, mock.Anything).Return(user, nil)
-		mockStorage.On("SaveUser", mock.Anything).Return(nil)
+		mockStorage.On("SaveUserLastLogin", mock.Anything).Return(nil)
 		authenticator := Authenticator(mockStorage)
 
 		s.Run("with correct password", func() {
@@ -160,7 +160,7 @@ func (s *AuthTestSuite) TestSession() {
 	store := &storage.MockStorage{}
 	store.On("FindUserByEmail", mock.Anything, mock.Anything).Return(func(string, ...func(*gorm.DB) *gorm.DB) (storage.User, error) { return user, nil })
 	store.On("FindUserByID", mock.Anything).Return(func(int, ...func(*gorm.DB) *gorm.DB) (storage.User, error) { return user, nil })
-	store.On("SaveUser", mock.Anything).Return(nil)
+	store.On("SaveUserLastLogin", mock.Anything).Return(nil)
 
 	middleware := AuthMiddleware(store, "secret")
 	r := gin.New()
@@ -213,7 +213,7 @@ func (s *AuthTestSuite) TestSession() {
 		code, refreshed := request(http.MethodGet, "/admin/refresh_token", token, "")
 		s.Equal(http.StatusOK, code)
 
-		user.UpdatePassword("new password")
+		s.NoError(user.UpdatePassword("new password"))
 
 		code, _ = request(http.MethodGet, "/admin/refresh_token", token, "")
 		s.Equal(http.StatusUnauthorized, code)
