@@ -118,7 +118,8 @@ func (s *BridgeTestSuite) TestUpdate() {
 		bridge.On("Update", ticker).Return(errors.New("failed to update ticker")).Once()
 
 		bridges := Bridges{"mock": &bridge}
-		_ = bridges.Update(ticker)
+		err := bridges.Update(ticker)
+		s.ErrorContains(err, "mock: failed to")
 		s.True(bridge.AssertExpectations(s.T()))
 	})
 }
@@ -141,7 +142,8 @@ func (s *BridgeTestSuite) TestSend() {
 		bridge.On("Send", ticker, mock.Anything).Return(errors.New("failed to send message")).Once()
 
 		bridges := Bridges{"mock": &bridge}
-		_ = bridges.Send(ticker, nil)
+		err := bridges.Send(ticker, nil)
+		s.ErrorContains(err, "mock: failed to")
 		s.True(bridge.AssertExpectations(s.T()))
 	})
 }
@@ -164,7 +166,8 @@ func (s *BridgeTestSuite) TestDelete() {
 		bridge.On("Delete", ticker, mock.Anything).Return(errors.New("failed to delete message")).Once()
 
 		bridges := Bridges{"mock": &bridge}
-		_ = bridges.Delete(ticker, nil)
+		err := bridges.Delete(ticker, nil)
+		s.ErrorContains(err, "mock: failed to")
 		s.True(bridge.AssertExpectations(s.T()))
 	})
 }
