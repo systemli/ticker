@@ -3,6 +3,7 @@ package bridge
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/systemli/ticker/internal/config"
 	"github.com/systemli/ticker/internal/logger"
@@ -10,6 +11,9 @@ import (
 )
 
 var log = logger.GetWithPackage("bridge")
+
+// Publishing with attachments is slow, so keep this generous.
+const requestTimeout = 60 * time.Second
 
 type Bridge interface {
 	Update(ticker storage.Ticker) error

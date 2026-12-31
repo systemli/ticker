@@ -56,6 +56,10 @@ func TestExtractURL(t *testing.T) {
 			[]string{"https://example.com"},
 		},
 		{
+			"Non-ASCII paths https://example.org/straße/plan and https://example.org/~user/page?",
+			[]string{"https://example.org/straße/plan", "https://example.org/~user/page"},
+		},
+		{
 			"URL with trailing exclamation https://example.com!",
 			[]string{"https://example.com"},
 		},
@@ -65,7 +69,8 @@ func TestExtractURL(t *testing.T) {
 		urls := ExtractURLs(tc.text)
 		assert.Equal(t, len(tc.expected), len(urls))
 		for i, url := range tc.expected {
-			assert.Equal(t, url, urls[i])
+			assert.Equal(t, url, urls[i].Text)
+			assert.Equal(t, url, tc.text[urls[i].Start:urls[i].End])
 		}
 	}
 }

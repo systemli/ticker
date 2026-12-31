@@ -5,14 +5,14 @@ import (
 	"strings"
 )
 
-// ExtractURLs extracts URLs from a text.
-func ExtractURLs(text string) []string {
-	urlRegex := regexp.MustCompile(`(https?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\\(),]|%[0-9a-fA-F][0-9a-fA-F]|#)+)`)
-	matches := urlRegex.FindAllString(text, -1)
+var urlRegex = regexp.MustCompile(`https?://[^\s<>"„“”«»]+`)
 
-	var urls []string
-	for _, match := range matches {
-		urls = append(urls, cleanURL(match))
+// ExtractURLs extracts URLs from a text.
+func ExtractURLs(text string) []TextMatch {
+	var urls []TextMatch
+	for _, match := range urlRegex.FindAllStringIndex(text, -1) {
+		url := cleanURL(text[match[0]:match[1]])
+		urls = append(urls, TextMatch{Text: url, Start: match[0], End: match[0] + len(url)})
 	}
 
 	return urls
@@ -25,7 +25,7 @@ func cleanURL(url string) string {
 		last := url[len(url)-1]
 
 		// Remove trailing punctuation that is almost never part of a URL at the end.
-		if last == '.' || last == ',' || last == '!' || last == ';' || last == ':' {
+		if last == '.' || last == ',' || last == '!' || last == '?' || last == ';' || last == ':' {
 			url = url[:len(url)-1]
 			continue
 		}

@@ -1,13 +1,21 @@
 package util
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+	"unicode"
+)
 
-func ExtractHashtags(text string) []string {
-	var hashtags []string
+var hashtagRegex = regexp.MustCompile(`(?:^|\s)(#\S+)`)
 
-	for _, word := range strings.Fields(text) {
-		if strings.HasPrefix(word, "#") {
-			hashtags = append(hashtags, word)
+// ExtractHashtags extracts hashtags, including the leading #, from a text.
+func ExtractHashtags(text string) []TextMatch {
+	var hashtags []TextMatch
+
+	for _, match := range hashtagRegex.FindAllStringSubmatchIndex(text, -1) {
+		hashtag := strings.TrimRightFunc(text[match[2]:match[3]], unicode.IsPunct)
+		if len(hashtag) > 1 {
+			hashtags = append(hashtags, TextMatch{Text: hashtag, Start: match[2], End: match[2] + len(hashtag)})
 		}
 	}
 

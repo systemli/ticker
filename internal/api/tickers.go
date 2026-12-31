@@ -356,7 +356,13 @@ func (h *handler) PutTickerBluesky(c *gin.Context) {
 		return
 	}
 
-	var body storage.TickerBluesky
+	var body struct {
+		Active bool   `json:"active"`
+		Handle string `json:"handle"`
+		AppKey string `json:"appKey"`
+		// Missing when the integration is only paused or resumed
+		ReplyRestriction *string `json:"replyRestriction"`
+	}
 	err = c.Bind(&body)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeNotFound, response.FormError))
@@ -374,7 +380,9 @@ func (h *handler) PutTickerBluesky(c *gin.Context) {
 		ticker.Bluesky.AppKey = body.AppKey
 	}
 	ticker.Bluesky.Active = body.Active
-	ticker.Bluesky.ReplyRestriction = body.ReplyRestriction
+	if body.ReplyRestriction != nil {
+		ticker.Bluesky.ReplyRestriction = *body.ReplyRestriction
+	}
 
 	err = h.storage.SaveBluesky(&ticker)
 	if err != nil {

@@ -1,7 +1,11 @@
 package bridge
 
 import (
+	"io"
+	"net/http"
+
 	"errors"
+	"github.com/bluesky-social/indigo/xrpc"
 
 	"github.com/h2non/gock"
 	"github.com/systemli/ticker/internal/config"
@@ -279,8 +283,33 @@ func (s *BridgeTestSuite) TestBuildAllowRules() {
 
 	s.Run("empty string", func() {
 		rules := buildAllowRules("")
-		s.Nil(rules)
+		s.Empty(rules)
 	})
+}
+
+func (s *BridgeTestSuite) TestThreadGateJSON() {
+	for restriction, expected := range map[string]string{
+		"nobody":    `"allow":[]`,
+		"unknown":   `"allow":[]`,
+		"followers": `"allow":[{"$type":"app.bsky.feed.threadgate#followerRule"}]`,
+	} {
+		gock.New("https://bsky.social").
+			Post("/xrpc/com.atproto.repo.createRecord").
+			AddMatcher(func(req *http.Request, _ *gock.Request) (bool, error) {
+				body, err := io.ReadAll(req.Body)
+				s.Contains(string(body), expected)
+				s.Contains(string(body), `"$type":"app.bsky.feed.threadgate"`)
+				s.Contains(string(body), `"post":"at://did/app.bsky.feed.post/rkey"`)
+				return true, err
+			}).
+			Reply(200).
+			JSON(map[string]string{"uri": "at://did/app.bsky.feed.threadgate/rkey", "cid": "cid"})
+
+		client := &xrpc.Client{Client: &http.Client{}, Host: "https://bsky.social", Auth: &xrpc.AuthInfo{Did: "did"}}
+		bridge := s.blueskyBridge(config.Config{}, &storage.MockStorage{})
+		s.NoError(bridge.createThreadGate(client, "at://did/app.bsky.feed.post/rkey", restriction))
+		s.True(gock.IsDone())
+	}
 }
 
 func (s *BridgeTestSuite) TestBlueskySendWithThreadGate() {

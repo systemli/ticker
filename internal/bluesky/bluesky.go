@@ -3,6 +3,7 @@ package bluesky
 import (
 	"context"
 	"net/http"
+	"time"
 
 	comatproto "github.com/bluesky-social/indigo/api/atproto"
 	"github.com/bluesky-social/indigo/xrpc"
@@ -11,9 +12,11 @@ import (
 
 var log = logger.GetWithPackage("bluesky")
 
+const requestTimeout = 60 * time.Second
+
 func Authenticate(handle, password string) (*xrpc.Client, error) {
 	client := &xrpc.Client{
-		Client: &http.Client{},
+		Client: &http.Client{Timeout: requestTimeout},
 		Host:   "https://bsky.social",
 		Auth:   &xrpc.AuthInfo{Handle: handle},
 	}
