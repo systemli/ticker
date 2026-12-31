@@ -607,6 +607,25 @@ func (s *SqlStorageTestSuite) TestFindTickerByUserAndID() {
 		s.NoError(err)
 		s.NotNil(ticker)
 	})
+
+	s.Run("when ticker belongs to another user", func() {
+		foreign := Ticker{Title: "foreign"}
+		s.NoError(s.db.Create(&foreign).Error)
+
+		_, err := s.store.FindTickerByUserAndID(user, foreign.ID)
+		s.ErrorIs(err, gorm.ErrRecordNotFound)
+
+		_, err = s.store.FindTickerByUserAndID(user, foreign.ID, WithPreload())
+		s.ErrorIs(err, gorm.ErrRecordNotFound)
+	})
+
+	s.Run("when ticker does not exist", func() {
+		_, err := s.store.FindTickerByUserAndID(user, 99999)
+		s.ErrorIs(err, gorm.ErrRecordNotFound)
+
+		_, err = s.store.FindTickerByUserAndID(User{IsSuperAdmin: true}, 99999)
+		s.ErrorIs(err, gorm.ErrRecordNotFound)
+	})
 }
 
 func (s *SqlStorageTestSuite) TestSaveTicker() {

@@ -155,6 +155,10 @@ func (s *SqlStorage) FindTickerByUserAndID(user User, id int, opts ...func(*gorm
 		err = db.First(&ticker, id).Error
 	} else {
 		err = db.Model(&user).Association("Tickers").Find(&ticker, id)
+		// Association().Find() does not return an error when nothing matches.
+		if err == nil && ticker.ID == 0 {
+			err = gorm.ErrRecordNotFound
+		}
 	}
 
 	return ticker, err
