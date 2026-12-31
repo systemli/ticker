@@ -1002,13 +1002,11 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 			})
 
 		// the new group is ended again
-		for _, method := range []string{"terminateGroup", "quitGroup"} {
-			gock.New("https://signal-cli.example.org").
-				Post("/api/v1/rpc").
-				BodyString(`"method":"` + method + `"`).
-				Reply(200).
-				JSON(map[string]any{"jsonrpc": "2.0", "result": map[string]any{"timestamp": 1}, "id": 1})
-		}
+		gock.New("https://signal-cli.example.org").
+			Post("/api/v1/rpc").
+			BodyString(`"method":"terminateGroup"`).
+			Reply(200).
+			JSON(map[string]any{"jsonrpc": "2.0", "result": map[string]any{"timestamp": 1}, "id": 1})
 
 		s.ctx.Set("ticker", storage.Ticker{Title: "Example", Description: "Example"})
 		body := `{"active":true}`
@@ -1178,18 +1176,6 @@ func (s *TickerTestSuite) TestDeleteTickerSignalGroup() {
 				},
 				"id": 1,
 			})
-		// quitGroup
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			MatchHeader("Content-Type", "application/json").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
 
 		s.ctx.Set("ticker", storage.Ticker{
 			SignalGroup: storage.TickerSignalGroup{
@@ -1208,18 +1194,6 @@ func (s *TickerTestSuite) TestDeleteTickerSignalGroup() {
 
 	s.Run("when storage returns ticker", func() {
 		// terminateGroup
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			MatchHeader("Content-Type", "application/json").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
-		// quitGroup
 		gock.New("https://signal-cli.example.org").
 			Post("/api/v1/rpc").
 			MatchHeader("Content-Type", "application/json").

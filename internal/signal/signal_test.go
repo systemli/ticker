@@ -87,7 +87,6 @@ func (s *GroupClientTestSuite) TestCreateGroup() {
 		s.mockRPC("updateGroup", rpcResult(map[string]any{"groupId": "new-group-id"}))
 		s.mockRPC("listGroups", rpcResult([]map[string]any{{"id": "new-group-id"}}))
 		s.mockRPC("terminateGroup", rpcResult(map[string]any{"timestamp": 1}))
-		s.mockRPC("quitGroup", rpcResult(map[string]any{"timestamp": 1}))
 
 		s.EqualError(s.newClient().CreateGroup(ticker), "unable to get group invite link")
 		s.False(ticker.SignalGroup.Connected())
@@ -135,10 +134,10 @@ func (s *GroupClientTestSuite) TestEndGroupWhenGroupIsGone() {
 	for _, message := range []string{
 		"Failed to terminate group: Group not found: group-id-123",
 		"Failed to terminate group: User is not a member in group: Example (group-id-123)",
+		"Failed to send message: StatusCode: 423 (GroupTerminatedException)",
 	} {
 		s.Run(message, func() {
 			s.mockRPC("terminateGroup", rpcError(message))
-			s.mockRPC("quitGroup", rpcError("Failed to send to group: Group not found: group-id-123"))
 
 			s.NoError(s.newClient().EndGroup("group-id-123"))
 			s.True(gock.IsDone())
@@ -178,31 +177,12 @@ func (s *GroupClientTestSuite) TestQuitGroup() {
 }
 
 func (s *GroupClientTestSuite) TestEndGroup() {
-	s.Run("happy path", func() {
-		gc := s.newClient()
+	s.Run("terminates the group without leaving it", func() {
+		s.mockRPC("terminateGroup", rpcResult(map[string]any{"timestamp": 1}))
 
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"terminateGroup"`).
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result":  map[string]int{"timestamp": 1},
-				"id":      1,
-			})
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"quitGroup"`).
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result":  map[string]int{"timestamp": 1},
-				"id":      1,
-			})
-
-		err := gc.EndGroup("group-id-123")
-		s.NoError(err)
+		s.NoError(s.newClient().EndGroup("group-id-123"))
 		s.True(gock.IsDone())
+		s.False(gock.HasUnmatchedRequest())
 	})
 
 	s.Run("falls back to removing members when terminateGroup is unknown", func() {
@@ -272,57 +252,12 @@ func (s *GroupClientTestSuite) TestEndGroup() {
 		s.True(gock.IsDone())
 	})
 
-	s.Run("ignores terminated group error on quitGroup", func() {
-		gc := s.newClient()
+	s.Run("returns last admin error when members remain after the fallback", func() {
+		s.mockRPC("terminateGroup", map[string]any{"jsonrpc": "2.0", "error": map[string]any{"code": -32601, "message": "Method not implemented"}, "id": 1})
+		s.mockRPC("listGroups", rpcResult([]map[string]any{}))
+		s.mockRPC("quitGroup", rpcError("You need to specify a new admin with --admin: User is last admin in group: Example (group-id-123)"))
 
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"terminateGroup"`).
-			Reply(200).
-			JSON(map[string]any{
-				"jsonrpc": "2.0",
-				"result":  map[string]int{"timestamp": 1},
-				"id":      1,
-			})
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"quitGroup"`).
-			Reply(200).
-			JSON(map[string]any{
-				"jsonrpc": "2.0",
-				"error":   map[string]any{"code": -3, "message": "Failed to send message: StatusCode: 423 (GroupTerminatedException)"},
-				"id":      1,
-			})
-
-		err := gc.EndGroup("group-id-123")
-		s.NoError(err)
-		s.True(gock.IsDone())
-	})
-
-	s.Run("ignores already terminated group", func() {
-		gc := s.newClient()
-
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"terminateGroup"`).
-			Reply(200).
-			JSON(map[string]any{
-				"jsonrpc": "2.0",
-				"error":   map[string]any{"code": -3, "message": "Failed to send message: StatusCode: 423 (GroupTerminatedException)"},
-				"id":      1,
-			})
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"quitGroup"`).
-			Reply(200).
-			JSON(map[string]any{
-				"jsonrpc": "2.0",
-				"error":   map[string]any{"code": -3, "message": "Failed to send message: StatusCode: 423 (GroupTerminatedException)"},
-				"id":      1,
-			})
-
-		err := gc.EndGroup("group-id-123")
-		s.NoError(err)
+		s.ErrorContains(s.newClient().EndGroup("group-id-123"), "User is last admin in group")
 		s.True(gock.IsDone())
 	})
 }
