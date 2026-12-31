@@ -28,7 +28,7 @@ func (sb *SignalGroupBridge) Update(ticker storage.Ticker) error {
 	}
 
 	groupClient := signal.NewGroupClientFromSettings(settings)
-	err := groupClient.CreateOrUpdateGroup(&ticker)
+	err := groupClient.UpdateGroup(&ticker)
 	if err != nil {
 		return err
 	}

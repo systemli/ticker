@@ -58,24 +58,6 @@ func (s *BridgeTestSuite) TestSignalGroupUpdate() {
 				},
 				"id": 1,
 			})
-		// listGroups
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			MatchHeader("Content-Type", "application/json").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": []map[string]interface{}{
-					{
-						"id":              "sample-group-id",
-						"name":            "Example",
-						"description":     "Example",
-						"groupInviteLink": "https://signal.group/#example",
-					},
-				},
-				"id": 1,
-			})
-
 		err := bridge.Update(tickerWithBridges)
 		s.NoError(err)
 		s.True(gock.IsDone())

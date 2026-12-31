@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 	"github.com/systemli/ticker/internal/api/response"
+	"github.com/systemli/ticker/internal/bridge"
 	"github.com/systemli/ticker/internal/cache"
 	"github.com/systemli/ticker/internal/config"
 	"github.com/systemli/ticker/internal/storage"
@@ -237,6 +238,22 @@ func (s *TickerTestSuite) TestPutTicker() {
 		h.PutTicker(s.ctx)
 
 		s.Equal(http.StatusBadRequest, s.w.Code)
+		s.store.AssertExpectations(s.T())
+	})
+
+	s.Run("when a bridge fails the ticker is saved anyway", func() {
+		failing := &bridge.MockBridge{}
+		failing.On("Update", mock.Anything).Return(errors.New("bridge error")).Once()
+		s.ctx.Set("ticker", storage.Ticker{})
+		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1", strings.NewReader(`{"title":"title"}`))
+		s.ctx.Request.Header.Add("Content-Type", "application/json")
+		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		h := s.handler()
+		h.bridges = bridge.Bridges{"failing": failing}
+		h.PutTicker(s.ctx)
+
+		s.Equal(http.StatusOK, s.w.Code)
+		failing.AssertExpectations(s.T())
 		s.store.AssertExpectations(s.T())
 	})
 
@@ -984,6 +1001,15 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 				"id": 1,
 			})
 
+		// the new group is ended again
+		for _, method := range []string{"terminateGroup", "quitGroup"} {
+			gock.New("https://signal-cli.example.org").
+				Post("/api/v1/rpc").
+				BodyString(`"method":"` + method + `"`).
+				Reply(200).
+				JSON(map[string]any{"jsonrpc": "2.0", "result": map[string]any{"timestamp": 1}, "id": 1})
+		}
+
 		s.ctx.Set("ticker", storage.Ticker{Title: "Example", Description: "Example"})
 		body := `{"active":true}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(body))
@@ -993,6 +1019,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 		h := s.handler()
 		h.PutTickerSignalGroup(s.ctx)
 
+		s.True(gock.IsDone())
 		s.Equal(http.StatusBadRequest, s.w.Code)
 		s.store.AssertExpectations(s.T())
 	})
@@ -1089,49 +1116,21 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 		s.store.AssertExpectations(s.T())
 	})
 
-	s.Run("when updating signal group successfully", func() {
-		// updateGroup
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			MatchHeader("Content-Type", "application/json").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"groupId":   "sample-group-id",
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
-		// listGroups
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			MatchHeader("Content-Type", "application/json").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": []map[string]interface{}{
-					{
-						"id":              "sample-group-id",
-						"name":            "Example",
-						"description":     "Example",
-						"groupInviteLink": "https://signal.group/#example",
-					},
-				},
-				"id": 1,
-			})
-
-		s.ctx.Set("ticker", storage.Ticker{Title: "Example", Description: "Example", SignalGroup: storage.TickerSignalGroup{GroupID: "sample-group-id"}})
-		body := `{"active":true}`
-		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(body))
+	s.Run("when toggling a connected group it does not call signal-cli", func() {
+		gock.Clean()
+		gock.CleanUnmatchedRequest()
+		s.ctx.Set("ticker", storage.Ticker{SignalGroup: storage.TickerSignalGroup{GroupID: "sample-group-id", Active: true}})
+		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(`{"active":false}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveTicker", mock.MatchedBy(func(t *storage.Ticker) bool {
+			return !t.SignalGroup.Active && t.SignalGroup.GroupID == "sample-group-id"
+		})).Return(nil).Once()
 
 		h := s.handler()
 		h.PutTickerSignalGroup(s.ctx)
 
 		s.Equal(http.StatusOK, s.w.Code)
-		s.True(gock.IsDone())
+		s.False(gock.HasUnmatchedRequest())
 		s.store.AssertExpectations(s.T())
 	})
 }
@@ -1258,8 +1257,18 @@ func (s *TickerTestSuite) TestPutTickerSignalGroupAdmin() {
 		s.store.AssertExpectations(s.T())
 	})
 
-	s.Run("when body is invalid", func() {
+	s.Run("when no group is connected", func() {
 		s.ctx.Set("ticker", storage.Ticker{})
+		h := s.handler()
+		h.PutTickerSignalGroupAdmin(s.ctx)
+
+		s.Equal(http.StatusBadRequest, s.w.Code)
+		s.Contains(s.w.Body.String(), string(response.SignalGroupNotConnected))
+		s.store.AssertExpectations(s.T())
+	})
+
+	s.Run("when body is invalid", func() {
+		s.ctx.Set("ticker", storage.Ticker{SignalGroup: storage.TickerSignalGroup{GroupID: "sample-group-id"}})
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group/admin", nil)
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		h := s.handler()
@@ -1276,7 +1285,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroupAdmin() {
 			MatchHeader("Content-Type", "application/json").
 			Reply(500)
 
-		s.ctx.Set("ticker", storage.Ticker{})
+		s.ctx.Set("ticker", storage.Ticker{SignalGroup: storage.TickerSignalGroup{GroupID: "sample-group-id"}})
 		body := `{"number":"+1234567890"}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group/admin", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
@@ -1311,7 +1320,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroupAdmin() {
 				"id": 1,
 			})
 
-		s.ctx.Set("ticker", storage.Ticker{})
+		s.ctx.Set("ticker", storage.Ticker{SignalGroup: storage.TickerSignalGroup{GroupID: "sample-group-id"}})
 		body := `{"number":"+1234567890"}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group/admin", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")

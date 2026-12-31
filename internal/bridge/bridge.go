@@ -1,6 +1,9 @@
 package bridge
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/systemli/ticker/internal/config"
 	"github.com/systemli/ticker/internal/logger"
 	"github.com/systemli/ticker/internal/storage"
@@ -26,37 +29,40 @@ func RegisterBridges(config config.Config, storage storage.Storage) Bridges {
 }
 
 func (b *Bridges) Update(ticker storage.Ticker) error {
-	var err error
+	var errs []error
 	for name, bridge := range *b {
 		err := bridge.Update(ticker)
 		if err != nil {
 			log.WithError(err).WithField("bridge_name", name).Error("failed to update ticker")
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
 	}
 
-	return err
+	return errors.Join(errs...)
 }
 
 func (b *Bridges) Send(ticker storage.Ticker, message *storage.Message) error {
-	var err error
+	var errs []error
 	for name, bridge := range *b {
 		err := bridge.Send(ticker, message)
 		if err != nil {
 			log.WithError(err).WithField("bridge_name", name).Error("failed to send message")
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
 	}
 
-	return err
+	return errors.Join(errs...)
 }
 
 func (b *Bridges) Delete(ticker storage.Ticker, message *storage.Message) error {
-	var err error
+	var errs []error
 	for name, bridge := range *b {
 		err := bridge.Delete(ticker, message)
 		if err != nil {
 			log.WithError(err).WithField("bridge_name", name).Error("failed to delete message")
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
 	}
 
-	return err
+	return errors.Join(errs...)
 }
