@@ -357,6 +357,31 @@ func (s *TickerTestSuite) TestPutTickerWebsites() {
 		s.store.AssertExpectations(s.T())
 	})
 
+	s.Run("when origin is invalid", func() {
+		s.ctx.Set("ticker", storage.Ticker{})
+		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/websites", strings.NewReader(`{"websites":[{"origin":"example.org"}]}`))
+		s.ctx.Request.Header.Add("Content-Type", "application/json")
+
+		h := s.handler()
+		h.PutTickerWebsites(s.ctx)
+
+		s.Equal(http.StatusBadRequest, s.w.Code)
+		s.store.AssertExpectations(s.T())
+	})
+
+	s.Run("when origin has a trailing slash", func() {
+		s.ctx.Set("ticker", storage.Ticker{})
+		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/websites", strings.NewReader(`{"websites":[{"origin":"https://example.org/"}]}`))
+		s.ctx.Request.Header.Add("Content-Type", "application/json")
+		s.store.On("SaveTickerWebsites", mock.Anything, []storage.TickerWebsite{{Origin: "https://example.org"}}).Return(nil).Once()
+
+		h := s.handler()
+		h.PutTickerWebsites(s.ctx)
+
+		s.Equal(http.StatusOK, s.w.Code)
+		s.store.AssertExpectations(s.T())
+	})
+
 	s.Run("when website is used by another ticker", func() {
 		s.ctx.Set("ticker", storage.Ticker{})
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/websites", strings.NewReader(`{"websites":[{"id":1,"origin":"https://example.org"}]}`))

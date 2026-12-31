@@ -30,6 +30,29 @@ func GetOrigin(c *gin.Context) (string, error) {
 	return fmt.Sprintf("%s://%s", u.Scheme, u.Host), nil
 }
 
+// NormalizeOrigin reduces a URL to its origin in the form browsers send it,
+// because tickers are looked up by an exact match on the origin.
+func NormalizeOrigin(raw string) (string, error) {
+	u, err := url.Parse(strings.ToLower(strings.TrimSpace(raw)))
+	if err != nil {
+		return "", err
+	}
+
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return "", errors.New("invalid origin")
+	}
+
+	host := strings.TrimSuffix(u.Host, ":")
+	switch u.Scheme {
+	case "http":
+		host = strings.TrimSuffix(host, ":80")
+	case "https":
+		host = strings.TrimSuffix(host, ":443")
+	}
+
+	return fmt.Sprintf("%s://%s", u.Scheme, host), nil
+}
+
 func GetOriginHost(c *gin.Context) string {
 	origin, err := GetOrigin(c)
 	if err != nil {

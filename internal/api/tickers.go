@@ -196,9 +196,12 @@ func (h *handler) PutTickerWebsites(c *gin.Context) {
 
 	websites := make([]storage.TickerWebsite, 0)
 	for _, website := range body.Websites {
-		websites = append(websites, storage.TickerWebsite{
-			Origin: website.Origin,
-		})
+		origin, err := helper.NormalizeOrigin(website.Origin)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.FormError))
+			return
+		}
+		websites = append(websites, storage.TickerWebsite{Origin: origin})
 	}
 
 	if len(websites) == 0 {
