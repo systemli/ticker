@@ -47,38 +47,34 @@ func (bb *BlueskyBridge) Send(ticker storage.Ticker, message *storage.Message) e
 
 	links := util.ExtractURLs(message.Text)
 	for _, link := range links {
-		startIndex := strings.Index(message.Text, link)
-		endIndex := startIndex + len(link)
 		post.Facets = append(post.Facets, &bsky.RichtextFacet{
 			Features: []*bsky.RichtextFacet_Features_Elem{
 				{
 					RichtextFacet_Link: &bsky.RichtextFacet_Link{
-						Uri: link,
+						Uri: link.Text,
 					},
 				},
 			},
 			Index: &bsky.RichtextFacet_ByteSlice{
-				ByteStart: int64(startIndex),
-				ByteEnd:   int64(endIndex),
+				ByteStart: int64(link.Start),
+				ByteEnd:   int64(link.End),
 			},
 		})
 	}
 
 	hashtags := util.ExtractHashtags(message.Text)
 	for _, hashtag := range hashtags {
-		startIndex := strings.Index(message.Text, hashtag)
-		endIndex := startIndex + len(hashtag)
 		post.Facets = append(post.Facets, &bsky.RichtextFacet{
 			Features: []*bsky.RichtextFacet_Features_Elem{
 				{
 					RichtextFacet_Tag: &bsky.RichtextFacet_Tag{
-						Tag: hashtag[1:],
+						Tag: hashtag.Text[1:],
 					},
 				},
 			},
 			Index: &bsky.RichtextFacet_ByteSlice{
-				ByteStart: int64(startIndex),
-				ByteEnd:   int64(endIndex),
+				ByteStart: int64(hashtag.Start),
+				ByteEnd:   int64(hashtag.End),
 			},
 		})
 	}
@@ -199,6 +195,13 @@ func (bb *BlueskyBridge) Delete(ticker storage.Ticker, message *storage.Message)
 	return err
 }
 
+// threadgate always sends the allow list. bsky.FeedThreadgate omits an empty one, and
+// without the list everyone can reply.
+type threadgate struct {
+	*bsky.FeedThreadgate
+	Allow []*bsky.FeedThreadgate_Allow_Elem `json:"allow"`
+}
+
 // createThreadGate creates a thread gate record for the given post URI.
 func (bb *BlueskyBridge) createThreadGate(client *xrpc.Client, postUri string, replyRestriction string) error {
 	parts := strings.Split(postUri, "/")
@@ -207,10 +210,12 @@ func (bb *BlueskyBridge) createThreadGate(client *xrpc.Client, postUri string, r
 	}
 	rkey := parts[len(parts)-1]
 
-	threadgate := &bsky.FeedThreadgate{
-		Post:      postUri,
-		CreatedAt: time.Now().Local().Format(time.RFC3339),
-		Allow:     buildAllowRules(replyRestriction),
+	gate := &threadgate{
+		FeedThreadgate: &bsky.FeedThreadgate{
+			Post:      postUri,
+			CreatedAt: time.Now().Local().Format(time.RFC3339),
+		},
+		Allow: buildAllowRules(replyRestriction),
 	}
 
 	_, err := comatproto.RepoCreateRecord(context.TODO(), client, &comatproto.RepoCreateRecord_Input{
@@ -218,7 +223,7 @@ func (bb *BlueskyBridge) createThreadGate(client *xrpc.Client, postUri string, r
 		Repo:       client.Auth.Did,
 		Rkey:       &rkey,
 		Record: &lexutil.LexiconTypeDecoder{
-			Val: threadgate,
+			Val: gate,
 		},
 	})
 
@@ -230,11 +235,7 @@ func (bb *BlueskyBridge) createThreadGate(client *xrpc.Client, postUri string, r
 // Multiple values can be combined with commas, e.g. "followers,mentioned"
 // "nobody" results in an empty allow list (no one can reply).
 func buildAllowRules(replyRestriction string) []*bsky.FeedThreadgate_Allow_Elem {
-	if replyRestriction == "nobody" {
-		return []*bsky.FeedThreadgate_Allow_Elem{}
-	}
-
-	var rules []*bsky.FeedThreadgate_Allow_Elem
+	rules := make([]*bsky.FeedThreadgate_Allow_Elem, 0)
 	for _, restriction := range strings.Split(replyRestriction, ",") {
 		restriction = strings.TrimSpace(restriction)
 		switch restriction {

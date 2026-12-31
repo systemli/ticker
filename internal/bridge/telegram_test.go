@@ -280,6 +280,16 @@ func (s *BridgeTestSuite) TestTelegramDelete() {
 	})
 }
 
+func (s *BridgeTestSuite) TestErrorsDoNotContainToken() {
+	gock.New("https://api.telegram.org").
+		Post("/bot123:secret/getMe").
+		ReplyError(errors.New("connection refused"))
+
+	_, err := BotUser("123:secret")
+	s.ErrorContains(err, "connection refused")
+	s.NotContains(err.Error(), "123:secret")
+}
+
 func (s *BridgeTestSuite) TestBotUser() {
 	s.Run("when bot api fails", func() {
 		gock.New("https://api.telegram.org").

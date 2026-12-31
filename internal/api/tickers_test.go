@@ -793,6 +793,20 @@ func (s *TickerTestSuite) TestPutTickerBluesky() {
 		s.True(gock.IsDone())
 		s.store.AssertExpectations(s.T())
 	})
+
+	s.Run("when pausing keeps the reply restriction", func() {
+		s.ctx.Set("ticker", storage.Ticker{Bluesky: storage.TickerBluesky{Active: true, ReplyRestriction: "nobody"}})
+		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/bluesky", strings.NewReader(`{"active":false}`))
+		s.ctx.Request.Header.Add("Content-Type", "application/json")
+		s.store.On("SaveBluesky", mock.MatchedBy(func(t *storage.Ticker) bool {
+			return !t.Bluesky.Active && t.Bluesky.ReplyRestriction == "nobody"
+		})).Return(nil).Once()
+		h := s.handler()
+		h.PutTickerBluesky(s.ctx)
+
+		s.Equal(http.StatusOK, s.w.Code)
+		s.store.AssertExpectations(s.T())
+	})
 }
 
 func (s *TickerTestSuite) TestDeleteTickerBluesky() {

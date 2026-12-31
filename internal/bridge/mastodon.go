@@ -23,7 +23,9 @@ func (mb *MastodonBridge) Send(ticker storage.Ticker, message *storage.Message) 
 		return nil
 	}
 
-	ctx := context.Background()
+	// Also limits the retries of the client when the server responds with 429
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
 	client := client(ticker)
 
 	var mediaIDs []mastodon.ID
@@ -72,7 +74,9 @@ func (mb *MastodonBridge) Delete(ticker storage.Ticker, message *storage.Message
 		return errors.New("unable to delete the status")
 	}
 
-	ctx := context.Background()
+	// Also limits the retries of the client when the server responds with 429
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
 	client := client(ticker)
 
 	return client.DeleteStatus(ctx, mastodon.ID(message.Mastodon.ID))
