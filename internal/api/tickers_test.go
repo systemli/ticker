@@ -313,7 +313,7 @@ func (s *TickerTestSuite) TestPutTickerUsers() {
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/user", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.store.On("FindUsersByIDs", mock.Anything).Return([]storage.User{{ID: 1}, {ID: 2}, {ID: 3}}, nil).Once()
-		s.store.On("SaveTicker", mock.Anything).Return(errors.New("storage error")).Once()
+		s.store.On("SaveTickerUsers", mock.Anything, mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PutTickerUsers(s.ctx)
 
@@ -327,7 +327,7 @@ func (s *TickerTestSuite) TestPutTickerUsers() {
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/user", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.store.On("FindUsersByIDs", mock.Anything).Return([]storage.User{{ID: 1}, {ID: 2}, {ID: 3}}, nil).Once()
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveTickerUsers", mock.Anything, mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PutTickerUsers(s.ctx)
 
@@ -517,7 +517,7 @@ func (s *TickerTestSuite) TestPutTickerTelegram() {
 		body := `{"active":true,"channelName":"@channel_name"}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/telegram", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(errors.New("storage error")).Once()
+		s.store.On("SaveTelegram", mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PutTickerTelegram(s.ctx)
 
@@ -530,7 +530,7 @@ func (s *TickerTestSuite) TestPutTickerTelegram() {
 		body := `{"active":true,"channelName":"@channel_name"}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/telegram", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveTelegram", mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PutTickerTelegram(s.ctx)
 
@@ -612,7 +612,7 @@ func (s *TickerTestSuite) TestPutTickerMastodon() {
 		body := fmt.Sprintf(`{"server":"%s","token":"token","secret":"secret","accessToken":"access_toklen"}`, server.URL)
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/mastodon", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(errors.New("storage error")).Once()
+		s.store.On("SaveMastodon", mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PutTickerMastodon(s.ctx)
 
@@ -631,7 +631,7 @@ func (s *TickerTestSuite) TestPutTickerMastodon() {
 		body := fmt.Sprintf(`{"server":"%s","token":"token","secret":"secret","accessToken":"access_toklen"}`, server.URL)
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/mastodon", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveMastodon", mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PutTickerMastodon(s.ctx)
 
@@ -695,7 +695,7 @@ func (s *TickerTestSuite) TestPutTickerBluesky() {
 		body := `{"active":true}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/bluesky", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(errors.New("storage error")).Once()
+		s.store.On("SaveBluesky", mock.Anything).Return(errors.New("storage error")).Once()
 
 		h := s.handler()
 		h.PutTickerBluesky(s.ctx)
@@ -709,7 +709,7 @@ func (s *TickerTestSuite) TestPutTickerBluesky() {
 		body := `{"active":true}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/bluesky", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveBluesky", mock.Anything).Return(nil).Once()
 
 		h := s.handler()
 		h.PutTickerBluesky(s.ctx)
@@ -734,7 +734,7 @@ func (s *TickerTestSuite) TestPutTickerBluesky() {
 		body := `{"active":true,"handle":"bluesky","appKey":"appKey"}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/bluesky", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveBluesky", mock.Anything).Return(nil).Once()
 
 		h := s.handler()
 		h.PutTickerBluesky(s.ctx)
@@ -759,7 +759,7 @@ func (s *TickerTestSuite) TestPutTickerBluesky() {
 		body := `{"active":true,"handle":"bluesky","appKey":"appKey","replyRestriction":"followers"}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/bluesky", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.AnythingOfType("*storage.Ticker")).Run(func(args mock.Arguments) {
+		s.store.On("SaveBluesky", mock.AnythingOfType("*storage.Ticker")).Run(func(args mock.Arguments) {
 			ticker := args.Get(0).(*storage.Ticker)
 			s.Equal("followers", ticker.Bluesky.ReplyRestriction)
 		}).Return(nil).Once()
@@ -1012,7 +1012,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 		body := `{"active":true}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(errors.New("storage error")).Once()
+		s.store.On("SaveSignalGroup", mock.Anything).Return(errors.New("storage error")).Once()
 
 		h := s.handler()
 		h.PutTickerSignalGroup(s.ctx)
@@ -1058,7 +1058,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 		body := `{"active":true}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveSignalGroup", mock.Anything).Return(nil).Once()
 
 		h := s.handler()
 		h.PutTickerSignalGroup(s.ctx)
@@ -1104,7 +1104,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 		body := `{"active":true}`
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(body))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.Anything).Return(nil).Once()
+		s.store.On("SaveSignalGroup", mock.Anything).Return(nil).Once()
 
 		h := s.handler()
 		h.PutTickerSignalGroup(s.ctx)
@@ -1120,7 +1120,7 @@ func (s *TickerTestSuite) TestPutTickerSignalGroup() {
 		s.ctx.Set("ticker", storage.Ticker{SignalGroup: storage.TickerSignalGroup{GroupID: "sample-group-id", Active: true}})
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/signal_group", strings.NewReader(`{"active":false}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveTicker", mock.MatchedBy(func(t *storage.Ticker) bool {
+		s.store.On("SaveSignalGroup", mock.MatchedBy(func(t *storage.Ticker) bool {
 			return !t.SignalGroup.Active && t.SignalGroup.GroupID == "sample-group-id"
 		})).Return(nil).Once()
 

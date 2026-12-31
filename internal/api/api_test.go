@@ -98,7 +98,7 @@ func (s *APITestSuite) TestLogin() {
 		user, err := storage.NewUser("user@systemli.org", "password")
 		s.NoError(err)
 		s.store.On("FindUserByEmail", mock.Anything, mock.Anything).Return(user, nil)
-		s.store.On("SaveUser", mock.Anything).Return(nil)
+		s.store.On("SaveUserLastLogin", mock.Anything).Return(nil)
 		server := API(s.cfg, s.store)
 
 		body := `{"username":"louis@systemli.org","password":"password"}`
@@ -125,7 +125,7 @@ func (s *APITestSuite) TestLogin() {
 		user, err := storage.NewUser("user@systemli.org", "password")
 		s.NoError(err)
 		s.store.On("FindUserByEmail", mock.Anything, mock.Anything).Return(user, nil)
-		s.store.On("SaveUser", mock.Anything).Return(errors.New("failed to save user"))
+		s.store.On("SaveUserLastLogin", mock.Anything).Return(errors.New("failed to save user"))
 
 		server := API(s.cfg, s.store)
 

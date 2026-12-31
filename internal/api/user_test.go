@@ -126,6 +126,7 @@ func (s *UserTestSuite) TestPostUser() {
 		s.ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/admin/users", strings.NewReader(`{"email":"user@systemli.org","password":"password1234"}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.ctx.Set("me", storage.User{IsSuperAdmin: true})
+		s.store.On("FindTickersByIDs", mock.Anything).Return([]storage.Ticker{}, nil).Once()
 		s.store.On("SaveUser", mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PostUser(s.ctx)
@@ -138,6 +139,7 @@ func (s *UserTestSuite) TestPostUser() {
 		s.ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/admin/users", strings.NewReader(`{"email":"user@systemli.org","password":"password1234"}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.ctx.Set("me", storage.User{IsSuperAdmin: true})
+		s.store.On("FindTickersByIDs", mock.Anything).Return([]storage.Ticker{}, nil).Once()
 		s.store.On("SaveUser", mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PostUser(s.ctx)
@@ -169,11 +171,27 @@ func (s *UserTestSuite) TestPutUser() {
 		s.store.AssertExpectations(s.T())
 	})
 
+	s.Run("when password is too short or too long", func() {
+		for _, password := range []string{"short", strings.Repeat("a", 73)} {
+			s.w = httptest.NewRecorder()
+			s.ctx, _ = gin.CreateTestContext(s.w)
+			s.ctx.Set("user", storage.User{ID: 1})
+			s.ctx.Set("me", storage.User{IsSuperAdmin: true})
+			s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/users", strings.NewReader(`{"password":"`+password+`"}`))
+			s.ctx.Request.Header.Add("Content-Type", "application/json")
+			h := s.handler()
+			h.PutUser(s.ctx)
+
+			s.Equal(http.StatusBadRequest, s.w.Code)
+		}
+	})
+
 	s.Run("when tickers are missing", func() {
 		s.ctx.Set("user", storage.User{ID: 1})
 		s.ctx.Set("me", storage.User{IsSuperAdmin: true})
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/users", strings.NewReader(`{"email":"louis@systemli.org","password":"password1234","isSuperAdmin":true,"tickers":[{"id":1}]}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
+		s.store.On("FindTickersByIDs", mock.Anything).Return([]storage.Ticker{}, nil).Once()
 		s.store.On("SaveUser", mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PutUser(s.ctx)
@@ -187,7 +205,11 @@ func (s *UserTestSuite) TestPutUser() {
 		s.ctx.Set("me", storage.User{IsSuperAdmin: true})
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/users", strings.NewReader(`{"email":"louis@systemli.org","password":"password1234","isSuperAdmin":true,"tickers":[{"id":1}]}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveUser", mock.Anything).Return(nil).Once()
+		s.store.On("FindTickersByIDs", []int{1}).Return([]storage.Ticker{{ID: 1, Title: "Title", Active: true}}, nil).Once()
+		s.store.On("SaveUser", mock.MatchedBy(func(u *storage.User) bool {
+			return len(u.Tickers) == 1 && u.Tickers[0].Active
+		})).Return(nil).Once()
+		s.store.On("SaveUserPassword", mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PutUser(s.ctx)
 
@@ -272,12 +294,27 @@ func (s *UserTestSuite) TestPutMe() {
 		s.store.AssertExpectations(s.T())
 	})
 
+	s.Run("when new password is too short or too long", func() {
+		for _, password := range []string{"short", strings.Repeat("a", 73)} {
+			s.w = httptest.NewRecorder()
+			s.ctx, _ = gin.CreateTestContext(s.w)
+			user, _ := storage.NewUser("user@systemli.org", "password1234")
+			s.ctx.Set("me", user)
+			s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/users/me", strings.NewReader(`{"password":"password1234","newPassword":"`+password+`"}`))
+			s.ctx.Request.Header.Add("Content-Type", "application/json")
+			h := s.handler()
+			h.PutMe(s.ctx)
+
+			s.Equal(http.StatusBadRequest, s.w.Code)
+		}
+	})
+
 	s.Run("when storage returns an error", func() {
 		user, _ := storage.NewUser("user@systemli.org", "password1234")
 		s.ctx.Set("me", user)
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/users/me", strings.NewReader(`{"password":"password1234","newPassword":"password5678"}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveUser", mock.Anything).Return(errors.New("storage error")).Once()
+		s.store.On("SaveUserPassword", mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PutMe(s.ctx)
 
@@ -290,7 +327,7 @@ func (s *UserTestSuite) TestPutMe() {
 		s.ctx.Set("me", user)
 		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/users/me", strings.NewReader(`{"password":"password1234","newPassword":"password5678"}`))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
-		s.store.On("SaveUser", mock.Anything).Return(nil).Once()
+		s.store.On("SaveUserPassword", mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PutMe(s.ctx)
 

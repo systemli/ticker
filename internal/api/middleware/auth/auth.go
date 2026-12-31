@@ -23,6 +23,10 @@ const (
 	loginTimeClaim      = "auth_time"
 )
 
+// unknownUser makes a login with an unknown email take as long as one with a wrong password,
+// otherwise the response time reveals which accounts exist. The cost must match bcrypt.DefaultCost.
+var unknownUser = storage.User{EncryptedPassword: "$2a$10$ABWkDYy2aYdMDZOgFvAjke8cka4GptDuXUKAAnl1Ps/ywPUONGtYK"}
+
 func AuthMiddleware(s storage.Storage, secret string) *jwt.GinJWTMiddleware {
 	config := &jwt.GinJWTMiddleware{
 		Realm:         "ticker admin",
@@ -72,15 +76,16 @@ func Authenticator(s storage.Storage) func(c *gin.Context) (interface{}, error) 
 			return "", jwt.ErrMissingLoginValues
 		}
 
-		user, err := s.FindUserByEmail(form.Username, storage.WithPreload())
+		user, err := s.FindUserByEmail(form.Username)
 		if err != nil {
 			log.WithError(err).Debug("user not found")
+			unknownUser.Authenticate(form.Password)
 			return "", err
 		}
 
 		if user.Authenticate(form.Password) {
 			user.LastLogin = time.Now()
-			if err = s.SaveUser(&user); err != nil {
+			if err = s.SaveUserLastLogin(&user); err != nil {
 				log.WithError(err).Error("failed to save user")
 			}
 

@@ -83,13 +83,15 @@ var (
 				log.Fatal("password is required")
 			}
 
-			user, err := store.FindUserByEmail(email, storage.WithTickers())
+			user, err := store.FindUserByEmail(email)
 			if err != nil {
 				log.WithError(err).Fatal("could not find user")
 			}
 
-			user.UpdatePassword(password)
-			if err := store.SaveUser(&user); err != nil {
+			if err := user.UpdatePassword(password); err != nil {
+				log.WithError(err).Fatal("could not update password")
+			}
+			if err := store.SaveUserPassword(&user); err != nil {
 				log.WithError(err).Fatal("could not save user")
 			}
 

@@ -9,6 +9,19 @@ import (
 	"github.com/systemli/ticker/internal/storage"
 )
 
+type userTickerParam struct {
+	ID int `json:"id"`
+}
+
+func (h *handler) findUserTickers(params []userTickerParam) ([]storage.Ticker, error) {
+	ids := make([]int, 0, len(params))
+	for _, param := range params {
+		ids = append(ids, param.ID)
+	}
+
+	return h.storage.FindTickersByIDs(ids)
+}
+
 func (h *handler) GetUsers(c *gin.Context) {
 	//TODO: Discuss need of Pagination
 	filter := storage.NewUserFilter(c.Request)
@@ -41,10 +54,10 @@ func (h *handler) GetUser(c *gin.Context) {
 
 func (h *handler) PostUser(c *gin.Context) {
 	var body struct {
-		Email        string           `json:"email,omitempty" binding:"required" validate:"email"`
-		Password     string           `json:"password,omitempty" binding:"required" validate:"min=10"`
-		IsSuperAdmin bool             `json:"isSuperAdmin,omitempty"`
-		Tickers      []storage.Ticker `json:"tickers,omitempty"`
+		Email        string            `json:"email,omitempty" binding:"required" validate:"email"`
+		Password     string            `json:"password,omitempty" binding:"required,min=10"`
+		IsSuperAdmin bool              `json:"isSuperAdmin,omitempty"`
+		Tickers      []userTickerParam `json:"tickers,omitempty"`
 	}
 
 	err := c.Bind(&body)
@@ -59,7 +72,11 @@ func (h *handler) PostUser(c *gin.Context) {
 		return
 	}
 	user.IsSuperAdmin = body.IsSuperAdmin
-	user.Tickers = body.Tickers
+	user.Tickers, err = h.findUserTickers(body.Tickers)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
+		return
+	}
 
 	err = h.storage.SaveUser(&user)
 	if err != nil {
@@ -80,10 +97,10 @@ func (h *handler) PutUser(c *gin.Context) {
 	}
 
 	var body struct {
-		Email        string           `json:"email,omitempty" validate:"email"`
-		Password     string           `json:"password,omitempty" validate:"min=10"`
-		IsSuperAdmin bool             `json:"isSuperAdmin,omitempty"`
-		Tickers      []storage.Ticker `json:"tickers,omitempty"`
+		Email        string            `json:"email,omitempty" validate:"email"`
+		Password     string            `json:"password,omitempty" binding:"omitempty,min=10"`
+		IsSuperAdmin bool              `json:"isSuperAdmin,omitempty"`
+		Tickers      []userTickerParam `json:"tickers,omitempty"`
 	}
 
 	err = c.Bind(&body)
@@ -96,9 +113,16 @@ func (h *handler) PutUser(c *gin.Context) {
 		user.Email = body.Email
 	}
 	if body.Password != "" {
-		user.UpdatePassword(body.Password)
+		if err := user.UpdatePassword(body.Password); err != nil {
+			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.FormError))
+			return
+		}
 	}
-	user.Tickers = body.Tickers
+	user.Tickers, err = h.findUserTickers(body.Tickers)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
+		return
+	}
 
 	// You only can set/unset other users SuperAdmin property
 	if me.ID != user.ID {
@@ -109,6 +133,14 @@ func (h *handler) PutUser(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
+	}
+
+	if body.Password != "" {
+		err = h.storage.SaveUserPassword(&user)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
+			return
+		}
 	}
 
 	data := map[string]interface{}{"user": response.UserResponse(user)}
@@ -146,7 +178,7 @@ func (h *handler) PutMe(c *gin.Context) {
 
 	var body struct {
 		Password    string `json:"password" binding:"required"`
-		NewPassword string `json:"newPassword" binding:"required" validate:"min=10"`
+		NewPassword string `json:"newPassword" binding:"required,min=10"`
 	}
 
 	err = c.Bind(&body)
@@ -160,9 +192,13 @@ func (h *handler) PutMe(c *gin.Context) {
 		return
 	}
 
-	me.UpdatePassword(body.NewPassword)
+	err = me.UpdatePassword(body.NewPassword)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.FormError))
+		return
+	}
 
-	err = h.storage.SaveUser(&me)
+	err = h.storage.SaveUserPassword(&me)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
