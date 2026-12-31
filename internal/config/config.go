@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/sethvargo/go-password/password"
 	"github.com/spf13/afero"
@@ -33,13 +34,10 @@ type Upload struct {
 }
 
 func defaultConfig() Config {
-	secret, _ := password.Generate(64, 12, 12, false, true)
-
 	return Config{
 		Listen:        ":8080",
 		LogLevel:      "debug",
 		LogFormat:     "json",
-		Secret:        secret,
 		Database:      Database{Type: "sqlite", DSN: "ticker.db"},
 		MetricsListen: ":8181",
 		Upload: Upload{
@@ -90,6 +88,12 @@ func LoadConfig(path string) Config {
 	}
 	if os.Getenv("TICKER_UPLOAD_URL") != "" {
 		log.Warn("TICKER_UPLOAD_URL is no longer used and can be removed, attachment links are relative to the site serving them")
+	}
+
+	// Anyone can sign valid tokens if the secret is empty
+	if strings.TrimSpace(c.Secret) == "" {
+		log.Warn("no secret configured, using a random one: all sessions end when the API restarts")
+		c.Secret = password.MustGenerate(64, 12, 12, false, true)
 	}
 
 	return c

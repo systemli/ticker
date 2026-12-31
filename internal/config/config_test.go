@@ -67,6 +67,17 @@ func (s *ConfigTestSuite) TestConfig() {
 		})
 
 		s.Run("when path is not empty", func() {
+			s.Run("when the secret is empty a random one is used", func() {
+				path := filepath.Join(s.T().TempDir(), "config.yml")
+				for _, content := range []string{`secret: ""`, `secret: "  "`, `secret:`} {
+					s.NoError(os.WriteFile(path, []byte(content), 0600))
+
+					first, second := LoadConfig(path), LoadConfig(path)
+					s.Len(first.Secret, 64)
+					s.NotEqual(first.Secret, second.Secret)
+				}
+			})
+
 			s.Run("when path is absolute", func() {
 				s.Run("loads config from file", func() {
 					path, err := filepath.Abs("../../testdata/config_valid.yml")
