@@ -18,7 +18,9 @@ type User struct {
 	Email             string `gorm:"uniqueIndex;not null"`
 	EncryptedPassword string `gorm:"not null"`
 	IsSuperAdmin      bool
-	Tickers           []Ticker `gorm:"many2many:ticker_users;"`
+	// SessionVersion is part of every token. Increasing it ends all sessions of the user.
+	SessionVersion int      `gorm:"not null;default:0"`
+	Tickers        []Ticker `gorm:"many2many:ticker_users;"`
 }
 
 func NewUser(email, password string) (User, error) {
@@ -64,6 +66,7 @@ func (u *User) UpdatePassword(password string) {
 	}
 
 	u.EncryptedPassword = pw
+	u.SessionVersion++
 }
 
 func (u *User) AsMap() map[string]interface{} {
@@ -75,6 +78,7 @@ func (u *User) AsMap() map[string]interface{} {
 		"email":              u.Email,
 		"encrypted_password": u.EncryptedPassword,
 		"is_super_admin":     u.IsSuperAdmin,
+		"session_version":    u.SessionVersion,
 	}
 }
 
