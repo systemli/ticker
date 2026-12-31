@@ -30,6 +30,7 @@ func (s *TickerTestSuite) TestPrefetchTicker() {
 		mw(c)
 
 		s.Equal(http.StatusBadRequest, w.Code)
+		s.True(c.IsAborted())
 	})
 
 	s.Run("storage returns error", func() {
@@ -43,6 +44,7 @@ func (s *TickerTestSuite) TestPrefetchTicker() {
 		mw(c)
 
 		s.Equal(http.StatusNotFound, w.Code)
+		s.True(c.IsAborted())
 	})
 
 	s.Run("storage returns ticker", func() {

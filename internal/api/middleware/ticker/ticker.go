@@ -16,13 +16,13 @@ func PrefetchTicker(s storage.Storage, opts ...func(*gorm.DB) *gorm.DB) gin.Hand
 		user, _ := helper.Me(c)
 		tickerID, err := strconv.Atoi(c.Param("tickerID"))
 		if err != nil {
-			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.TickerIdentifierMissing))
+			c.AbortWithStatusJSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.TickerIdentifierMissing))
 			return
 		}
 
 		ticker, err := s.FindTickerByUserAndID(user, tickerID, opts...)
 		if err != nil {
-			c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.TickerNotFound))
+			c.AbortWithStatusJSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.TickerNotFound))
 			return
 		}
 
