@@ -22,6 +22,12 @@ func (s *UtilTestSuite) TestGetOrigin() {
 		s.Equal("invalid origin", err.Error())
 	})
 
+	s.Run("when host is not valid UTF-8", func() {
+		c := s.buildContext(url.URL{RawQuery: "origin=https://%ff.example"}, http.Header{})
+		_, err := GetOrigin(c)
+		s.Error(err)
+	})
+
 	s.Run("when origin is not a valid URL", func() {
 		c := s.buildContext(url.URL{}, http.Header{
 			"Origin": []string{"localhost"},

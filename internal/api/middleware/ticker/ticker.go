@@ -1,6 +1,7 @@
 package ticker
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -34,16 +35,21 @@ func PrefetchTickerFromRequest(s storage.Storage, opts ...func(*gorm.DB) *gorm.D
 	return func(c *gin.Context) {
 		origin, err := helper.GetOrigin(c)
 		if err != nil {
-			c.JSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
+			c.AbortWithStatusJSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
 			return
 		}
 
 		ticker, err := s.FindTickerByOrigin(origin, opts...)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, response.ErrorResponse(response.CodeDefault, response.StorageError))
+			return
+		}
 		if err != nil {
-			c.JSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
+			c.AbortWithStatusJSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
 			return
 		}
 
+		helper.SetKnownOrigin(c)
 		c.Set("ticker", ticker)
 	}
 }

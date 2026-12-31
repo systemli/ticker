@@ -148,3 +148,6 @@ Prometheus metrics are served on a **separate** listener, `metrics_listen` (`:81
 Some public responses are cached in memory: `/v1/init` and `/v1/feed` for 5 minutes, `/v1/timeline`
 for 10 seconds. Configuration changes can therefore take up to five minutes to become visible on
 the public page.
+
+Changing a ticker or its messages clears these responses. Feed, manifest and websocket respond with
+"ticker not found" while a ticker is inactive.

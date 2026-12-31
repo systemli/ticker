@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 	"github.com/systemli/ticker/internal/storage"
+	"gorm.io/gorm"
 )
 
 type TickerTestSuite struct {
@@ -86,12 +87,13 @@ func (s *TickerTestSuite) TestPrefetchTickerFromRequest() {
 		c.Request = httptest.NewRequest(http.MethodGet, "/v1/timeline", nil)
 		c.Request.Header.Set("Origin", "https://demoticker.org")
 		store := &storage.MockStorage{}
-		store.On("FindTickerByOrigin", mock.Anything).Return(storage.Ticker{}, errors.New("not found"))
+		store.On("FindTickerByOrigin", mock.Anything).Return(storage.Ticker{}, gorm.ErrRecordNotFound)
 		mw := PrefetchTickerFromRequest(store)
 
 		mw(c)
 
 		s.Equal(http.StatusOK, w.Code)
+		s.True(c.IsAborted())
 		ticker, exists := c.Get("ticker")
 		s.Nil(ticker)
 		s.False(exists)

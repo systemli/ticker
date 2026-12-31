@@ -55,7 +55,7 @@ func (s *TimelineTestSuite) TestGetTimeline() {
 		h := s.handler()
 		h.GetTimeline(s.ctx)
 
-		s.Equal(http.StatusOK, s.w.Code)
+		s.Equal(http.StatusServiceUnavailable, s.w.Code)
 		s.Contains(s.w.Body.String(), response.MessageFetchError)
 		s.store.AssertExpectations(s.T())
 	})

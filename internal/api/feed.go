@@ -16,7 +16,7 @@ import (
 
 func (h *handler) GetFeed(c *gin.Context) {
 	ticker, err := helper.Ticker(c)
-	if err != nil {
+	if err != nil || !ticker.Active {
 		c.JSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
 		return
 	}
@@ -24,7 +24,7 @@ func (h *handler) GetFeed(c *gin.Context) {
 	pagination := pagination.NewPagination(c)
 	messages, err := h.storage.FindMessagesByTickerAndPagination(ticker, *pagination)
 	if err != nil {
-		c.JSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.MessageFetchError))
+		c.JSON(http.StatusServiceUnavailable, response.ErrorResponse(response.CodeDefault, response.MessageFetchError))
 		return
 	}
 

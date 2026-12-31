@@ -13,13 +13,13 @@ func PrefetchUser(s storage.Storage) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userID, err := strconv.Atoi(c.Param("userID"))
 		if err != nil {
-			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.UserIdentifierMissing))
+			c.AbortWithStatusJSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.UserIdentifierMissing))
 			return
 		}
 
 		user, err := s.FindUserByID(userID, storage.WithTickers())
 		if err != nil {
-			c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.UserNotFound))
+			c.AbortWithStatusJSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.UserNotFound))
 			return
 		}
 

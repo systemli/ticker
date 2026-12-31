@@ -3,6 +3,7 @@ package response_cache
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -88,11 +89,17 @@ func newCachedWriter(w gin.ResponseWriter, cache *cache.Cache, key string, expir
 	}
 }
 
+// KeyPrefix returns the prefix of all keys of an origin
+func KeyPrefix(origin string) string {
+	return fmt.Sprintf("response:%s:", origin)
+}
+
 // CachePage is a middleware to cache the response of a request
 func CachePage(cache *cache.Cache, expires time.Duration, handle gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		key := CreateKey(c)
 		if value, exists := cache.Get(key); exists {
+			helper.SetKnownOrigin(c)
 			v := value.(responseCache)
 			for k, values := range v.Header {
 				for _, value := range values {
@@ -115,13 +122,22 @@ func CachePage(cache *cache.Cache, expires time.Duration, handle gin.HandlerFunc
 	}
 }
 
+// cachedParams are the query parameters that change a response. Others must not be part of
+// the key, otherwise anyone can fill the memory with copies of the same response.
+var cachedParams = []string{"after", "before", "format", "limit"}
+
 func CreateKey(c *gin.Context) string {
 	domain, err := helper.GetOrigin(c)
 	if err != nil {
 		domain = "unknown"
 	}
 	name := c.Request.URL.Path
-	query := c.Request.URL.Query().Encode()
+	query := url.Values{}
+	for _, param := range cachedParams {
+		if value := c.Query(param); value != "" {
+			query.Set(param, value)
+		}
+	}
 
-	return fmt.Sprintf("response:%s:%s:%s", domain, name, query)
+	return fmt.Sprintf("%s%s:%s", KeyPrefix(domain), name, query.Encode())
 }
