@@ -39,7 +39,13 @@ func NewPrometheus() gin.HandlerFunc {
 	}
 }
 
+// prepareOrigin returns an empty label for unknown origins, as every new label value stays in
+// memory and anonymous requests can contain any origin.
 func prepareOrigin(c *gin.Context) string {
+	if _, err := helper.Me(c); err != nil && !helper.IsKnownOrigin(c) {
+		return ""
+	}
+
 	origin, err := helper.GetOrigin(c)
 	if err != nil {
 		return ""

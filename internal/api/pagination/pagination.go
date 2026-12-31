@@ -6,7 +6,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const DefaultLimit = 10
+const (
+	DefaultLimit = 10
+	MaxLimit     = 100
+)
 
 // Pagination represents data for retrieving time related structures.
 type Pagination struct {
@@ -20,10 +23,10 @@ func NewPagination(c *gin.Context) *Pagination {
 	var pagination Pagination
 
 	limit, err := strconv.Atoi(c.Query("limit"))
-	if err != nil {
+	if err != nil || limit < 1 {
 		limit = DefaultLimit
 	}
-	pagination.limit = limit
+	pagination.limit = min(limit, MaxLimit)
 
 	before, err := strconv.Atoi(c.Query("before"))
 	if err == nil {

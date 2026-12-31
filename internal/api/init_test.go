@@ -43,19 +43,20 @@ func (s *InitTestSuite) TestGetInit() {
 	})
 
 	s.Run("when database returns error", func() {
+		s.SetupTest()
 		s.ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/init?origin=https://demoticker.org", nil)
 		s.store.On("FindTickerByOrigin", "https://demoticker.org", mock.Anything).Return(storage.Ticker{}, errors.New("storage error")).Once()
-		s.store.On("GetInactiveSettings").Return(storage.DefaultInactiveSettings()).Once()
 		h := s.handler()
 		h.GetInit(s.ctx)
 
-		s.Equal(http.StatusOK, s.w.Code)
-		s.Contains(s.w.Body.String(), `"ticker":null`)
+		s.Equal(http.StatusServiceUnavailable, s.w.Code)
+		s.NotContains(s.w.Body.String(), "inactiveSettings")
 		s.store.AssertCalled(s.T(), "FindTickerByOrigin", "https://demoticker.org", mock.Anything)
 		s.store.AssertExpectations(s.T())
 	})
 
 	s.Run("when database returns an inactive ticker", func() {
+		s.SetupTest()
 		s.ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/init?origin=https://demoticker.org", nil)
 		ticker := storage.NewTicker()
 		ticker.Active = false
@@ -70,6 +71,7 @@ func (s *InitTestSuite) TestGetInit() {
 	})
 
 	s.Run("when database returns an active ticker", func() {
+		s.SetupTest()
 		s.ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/init?origin=https://demoticker.org", nil)
 		ticker := storage.NewTicker()
 		ticker.Active = true

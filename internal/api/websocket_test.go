@@ -86,7 +86,7 @@ func (s *WebSocketTestSuite) TestHandleWebSocket() {
 	})
 
 	s.Run("when ticker is present but upgrade fails", func() {
-		ticker := storage.Ticker{ID: 1, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://example.org"}}}
+		ticker := storage.Ticker{Active: true, ID: 1, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://example.org"}}}
 		s.ctx.Set("ticker", ticker)
 
 		req := httptest.NewRequest(http.MethodGet, "/v1/ws", nil)
@@ -101,7 +101,7 @@ func (s *WebSocketTestSuite) TestHandleWebSocket() {
 	})
 
 	s.Run("single client receives message", func() {
-		ticker := storage.Ticker{ID: 1, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://example.org"}}}
+		ticker := storage.Ticker{Active: true, ID: 1, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://example.org"}}}
 
 		server, realtimeEngine := s.setupWebSocketServer(ticker)
 		defer server.Close()
@@ -142,7 +142,7 @@ func (s *WebSocketTestSuite) TestHandleWebSocket() {
 	})
 
 	s.Run("multiple clients receive broadcasts", func() {
-		ticker := storage.Ticker{ID: 2, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://test.org"}}}
+		ticker := storage.Ticker{Active: true, ID: 2, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://test.org"}}}
 
 		server, realtimeEngine := s.setupWebSocketServer(ticker)
 		defer server.Close()
@@ -184,8 +184,8 @@ func (s *WebSocketTestSuite) TestHandleWebSocket() {
 	})
 
 	s.Run("clients only receive messages for their ticker", func() {
-		ticker1 := storage.Ticker{ID: 10, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://ticker1.org"}}}
-		ticker2 := storage.Ticker{ID: 20, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://ticker2.org"}}}
+		ticker1 := storage.Ticker{Active: true, ID: 10, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://ticker1.org"}}}
+		ticker2 := storage.Ticker{Active: true, ID: 20, Websites: []storage.TickerWebsite{{ID: 1, Origin: "https://ticker2.org"}}}
 
 		// Set up two separate servers for different tickers
 		server1, realtimeEngine1 := s.setupWebSocketServer(ticker1)

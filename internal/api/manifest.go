@@ -31,7 +31,7 @@ type ManifestIcon struct {
 
 func (h *handler) HandleManifest(c *gin.Context) {
 	ticker, err := helper.Ticker(c)
-	if err != nil {
+	if err != nil || !ticker.Active {
 		c.JSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
 		return
 	}

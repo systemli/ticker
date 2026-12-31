@@ -3,6 +3,7 @@ package prometheus
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/suite"
+	"github.com/systemli/ticker/internal/api/helper"
 	"net/http"
 	"net/url"
 	"testing"
@@ -17,6 +18,12 @@ func (s *PrometheusTestSuite) TestPrepareOrigin() {
 	s.Run("when request is empty", func() {
 		origin := prepareOrigin(s.buildContext(url.URL{}, http.Header{}))
 		s.Empty(origin)
+	})
+
+	s.Run("when origin is unknown", func() {
+		c := s.buildContext(url.URL{RawQuery: "origin=https://example.com"}, http.Header{})
+		c.Keys = nil
+		s.Empty(prepareOrigin(c))
 	})
 
 	s.Run("when origin is in query", func() {
@@ -54,7 +61,10 @@ func (s *PrometheusTestSuite) buildContext(u url.URL, headers http.Header) *gin.
 		URL:    &u,
 	}
 
-	return &gin.Context{Request: &req}
+	c := &gin.Context{Request: &req}
+	helper.SetKnownOrigin(c)
+
+	return c
 }
 
 func TestPrometheusSuite(t *testing.T) {

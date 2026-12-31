@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/systemli/ticker/internal/storage"
@@ -23,7 +24,8 @@ func GetOrigin(c *gin.Context) (string, error) {
 		return "", err
 	}
 
-	if u.Scheme == "" || u.Host == "" {
+	// The host is used as a metric label, which panics on invalid UTF-8
+	if u.Scheme == "" || u.Host == "" || !utf8.ValidString(u.Host) {
 		return "", errors.New("invalid origin")
 	}
 
@@ -51,6 +53,17 @@ func NormalizeOrigin(raw string) (string, error) {
 	}
 
 	return fmt.Sprintf("%s://%s", u.Scheme, host), nil
+}
+
+const knownOriginKey = "known_origin"
+
+// SetKnownOrigin marks the origin of a request as one of a ticker.
+func SetKnownOrigin(c *gin.Context) {
+	c.Set(knownOriginKey, true)
+}
+
+func IsKnownOrigin(c *gin.Context) bool {
+	return c.GetBool(knownOriginKey)
 }
 
 func GetOriginHost(c *gin.Context) string {

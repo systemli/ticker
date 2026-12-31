@@ -21,7 +21,7 @@ var upgrader = websocket.Upgrader{
 
 func (h *handler) HandleWebSocket(c *gin.Context) {
 	ticker, err := helper.Ticker(c)
-	if err != nil {
+	if err != nil || !ticker.Active {
 		c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
 		return
 	}

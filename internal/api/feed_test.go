@@ -42,21 +42,24 @@ func (s *FeedTestSuite) TestGetFeed() {
 	})
 
 	s.Run("when fetching messages fails", func() {
-		s.ctx.Set("ticker", storage.Ticker{})
+		s.SetupTest()
+		s.ctx.Set("ticker", storage.Ticker{Active: true})
 		s.store.On("FindMessagesByTickerAndPagination", mock.Anything, mock.Anything).Return([]storage.Message{}, errors.New("storage error")).Once()
 
 		h := s.handler()
 		h.GetFeed(s.ctx)
 
-		s.Equal(http.StatusOK, s.w.Code)
+		s.Equal(http.StatusServiceUnavailable, s.w.Code)
 		s.Contains(s.w.Body.String(), response.MessageFetchError)
 		s.store.AssertExpectations(s.T())
 	})
 
 	s.Run("when fetching messages succeeds", func() {
+		s.SetupTest()
 		ticker := storage.Ticker{
-			ID:    1,
-			Title: "Title",
+			ID:     1,
+			Title:  "Title",
+			Active: true,
 			Information: storage.TickerInformation{
 				URL:    "https://demoticker.org",
 				Author: "Author",

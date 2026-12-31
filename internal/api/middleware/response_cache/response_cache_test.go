@@ -30,7 +30,7 @@ func (s *ResponseCacheTestSuite) TestCreateKey() {
 		}
 
 		key := CreateKey(&c)
-		s.Equal("response:http://localhost:/api/v1/settings:origin=http%3A%2F%2Flocalhost", key)
+		s.Equal("response:http://localhost:/api/v1/settings:", key)
 	})
 
 	s.Run("create cache key without origin", func() {
@@ -44,6 +44,16 @@ func (s *ResponseCacheTestSuite) TestCreateKey() {
 		key := CreateKey(&c)
 		s.Equal("response:unknown:/api/v1/settings:", key)
 	})
+}
+
+func (s *ResponseCacheTestSuite) TestCreateKeyIgnoresUnknownParams() {
+	key := func(query string) string {
+		c := gin.Context{Request: &http.Request{URL: &url.URL{Path: "/v1/timeline", RawQuery: query}}}
+		return CreateKey(&c)
+	}
+
+	s.Equal(key("before=1&limit=5"), key("limit=5&x=123&before=1"))
+	s.NotEqual(key("before=1"), key("before=2"))
 }
 
 func (s *ResponseCacheTestSuite) TestCachePage() {

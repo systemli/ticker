@@ -194,9 +194,10 @@ func (s *MessagesTestSuite) TestDeleteMessage() {
 	})
 
 	s.Run("happy path", func() {
-		ticker := storage.Ticker{ID: 1, Domain: "localhost"}
+		ticker := storage.Ticker{ID: 1, Websites: []storage.TickerWebsite{{Origin: "http://localhost"}}}
 		message := storage.Message{ID: 1}
-		s.cache.Set("response:localhost:/v1/timeline", true, time.Minute)
+		s.cache.Set("response:http://localhost:/v1/timeline:", true, time.Minute)
+		s.cache.Set("response:http://localhost:/v1/feed:", true, time.Minute)
 		s.ctx.Request = httptest.NewRequest(http.MethodDelete, "/v1/tickers/1/messages/1", nil)
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.ctx.Set("ticker", ticker)
@@ -206,7 +207,8 @@ func (s *MessagesTestSuite) TestDeleteMessage() {
 		h.DeleteMessage(s.ctx)
 
 		s.Equal(http.StatusOK, s.w.Code)
-		s.Nil(s.cache.Get("response:localhost:/v1/timeline"))
+		s.Nil(s.cache.Get("response:http://localhost:/v1/timeline:"))
+		s.Nil(s.cache.Get("response:http://localhost:/v1/feed:"))
 		s.True(s.store.AssertExpectations(s.T()))
 	})
 }

@@ -325,8 +325,9 @@ func (e *Engine) Broadcast(message Message) {
 func (e *Engine) Register(client *Client) {
 	select {
 	case e.register <- client:
-	default:
-		log.WithField("origin", client.Origin).Warn("register channel full, cannot register client")
+	case <-e.done:
+		// Without registration the client would stay connected but never receive a message
+		_ = client.Conn.Close()
 	}
 }
 
@@ -350,8 +351,7 @@ func (e *Engine) registerClient(client *Client) {
 func (e *Engine) Unregister(client *Client) {
 	select {
 	case e.unregister <- client:
-	default:
-		log.WithField("origin", client.Origin).Warn("unregister channel full, cannot unregister client")
+	case <-e.done:
 	}
 }
 

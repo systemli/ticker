@@ -1,9 +1,7 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/systemli/ticker/internal/api/helper"
@@ -81,15 +79,20 @@ func (h *handler) PostMessage(c *gin.Context) {
 		return
 	}
 
+	h.clearCache(ticker.Websites)
+
 	serializedMessage := response.MessageResponse(message)
-	h.realtime.Broadcast(realtime.Message{
-		Type:     "message_created",
-		TickerID: ticker.ID,
-		Origin:   helper.GetOriginHost(c),
-		Data: map[string]any{
-			"message": serializedMessage,
-		},
-	})
+	// Readers may still be connected from before the ticker was deactivated
+	if ticker.Active {
+		h.realtime.Broadcast(realtime.Message{
+			Type:     "message_created",
+			TickerID: ticker.ID,
+			Origin:   helper.GetOriginHost(c),
+			Data: map[string]any{
+				"message": serializedMessage,
+			},
+		})
+	}
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]any{"message": serializedMessage}))
 }
@@ -115,7 +118,7 @@ func (h *handler) DeleteMessage(c *gin.Context) {
 		return
 	}
 
-	h.ClearMessagesCache(&ticker)
+	h.clearCache(ticker.Websites)
 
 	h.realtime.Broadcast(realtime.Message{
 		Type:     "message_deleted",
@@ -127,15 +130,4 @@ func (h *handler) DeleteMessage(c *gin.Context) {
 	})
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]any{}))
-}
-
-// ClearMessagesCache clears the cache for the timeline endpoint of a ticker
-func (h *handler) ClearMessagesCache(ticker *storage.Ticker) {
-	h.cache.Range(func(key, value any) bool {
-		if strings.HasPrefix(key.(string), fmt.Sprintf("response:%s:/v1/timeline", ticker.Domain)) {
-			h.cache.Delete(key)
-		}
-
-		return true
-	})
 }

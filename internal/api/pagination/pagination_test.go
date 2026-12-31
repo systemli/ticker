@@ -29,6 +29,14 @@ func (s *PaginationTestSuite) TestNewPagination() {
 		s.Equal(0, p.GetAfter())
 	})
 
+	s.Run("with limits out of range", func() {
+		for limit, expected := range map[string]int{"-1": 10, "0": 10, "100": 100, "1000000": 100} {
+			c := gin.Context{Request: &http.Request{URL: &url.URL{RawQuery: "limit=" + limit}}}
+
+			s.Equal(expected, NewPagination(&c).GetLimit())
+		}
+	})
+
 	s.Run("with custom values", func() {
 		req := http.Request{
 			URL: &url.URL{

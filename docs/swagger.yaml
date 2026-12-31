@@ -165,7 +165,7 @@ paths:
           in: header
           name: origin
           type: string
-        - description: "Limit for fetched messages, default: 10"
+        - description: "Limit for fetched messages, default: 10, maximum: 100"
           in: query
           name: limit
           type: integer

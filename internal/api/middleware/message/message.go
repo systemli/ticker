@@ -16,13 +16,13 @@ func PrefetchMessage(s storage.Storage) gin.HandlerFunc {
 
 		messageID, err := strconv.Atoi(c.Param("messageID"))
 		if err != nil {
-			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.TickerIdentifierMissing))
+			c.AbortWithStatusJSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.TickerIdentifierMissing))
 			return
 		}
 
 		message, err := s.FindMessage(ticker.ID, messageID, storage.WithAttachments())
 		if err != nil {
-			c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.MessageNotFound))
+			c.AbortWithStatusJSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.MessageNotFound))
 			return
 		}
 

@@ -22,7 +22,7 @@ func (h *handler) GetTimeline(c *gin.Context) {
 		pagination := pagination.NewPagination(c)
 		messages, err = h.storage.FindMessagesByTickerAndPagination(ticker, *pagination, storage.WithAttachments())
 		if err != nil {
-			c.JSON(http.StatusOK, response.ErrorResponse(response.CodeDefault, response.MessageFetchError))
+			c.JSON(http.StatusServiceUnavailable, response.ErrorResponse(response.CodeDefault, response.MessageFetchError))
 			return
 		}
 	}

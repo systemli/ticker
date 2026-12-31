@@ -2,14 +2,15 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mattn/go-mastodon"
 	"github.com/systemli/ticker/internal/api/helper"
+	"github.com/systemli/ticker/internal/api/middleware/response_cache"
 	"github.com/systemli/ticker/internal/api/response"
 	"github.com/systemli/ticker/internal/bluesky"
 	"github.com/systemli/ticker/internal/signal"
@@ -137,7 +138,7 @@ func (h *handler) PutTicker(c *gin.Context) {
 	// An unreachable bridge must not prevent editing the ticker
 	_ = h.bridges.Update(ticker)
 
-	h.ClearTickerCache(&ticker)
+	h.clearCache(ticker.Websites)
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"ticker": response.TickerResponse(ticker, h.getBotUsername())}))
 }
@@ -199,6 +200,7 @@ func (h *handler) PutTickerWebsites(c *gin.Context) {
 		websites = append(websites, storage.TickerWebsite{Origin: origin})
 	}
 
+	previous := ticker.Websites
 	if len(websites) == 0 {
 		err = h.storage.DeleteTickerWebsites(&ticker)
 	} else {
@@ -213,7 +215,7 @@ func (h *handler) PutTickerWebsites(c *gin.Context) {
 		return
 	}
 
-	h.ClearTickerCache(&ticker)
+	h.clearCache(slices.Concat(previous, ticker.Websites))
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"ticker": response.TickerResponse(ticker, h.getBotUsername())}))
 }
@@ -225,13 +227,14 @@ func (h *handler) DeleteTickerWebsites(c *gin.Context) {
 		return
 	}
 
+	websites := ticker.Websites
 	err = h.storage.DeleteTickerWebsites(&ticker)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
 	}
 
-	h.ClearTickerCache(&ticker)
+	h.clearCache(websites)
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"ticker": response.TickerResponse(ticker, h.getBotUsername())}))
 }
@@ -510,13 +513,14 @@ func (h *handler) DeleteTicker(c *gin.Context) {
 		return
 	}
 
+	websites := ticker.Websites
 	err = h.storage.DeleteTicker(&ticker)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
 	}
 
-	h.ClearTickerCache(&ticker)
+	h.clearCache(websites)
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{}))
 }
@@ -563,13 +567,14 @@ func (h *handler) ResetTicker(c *gin.Context) {
 		return
 	}
 
+	websites := ticker.Websites
 	err = h.storage.ResetTicker(&ticker)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
 	}
 
-	h.ClearTickerCache(&ticker)
+	h.clearCache(websites)
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"ticker": response.TickerResponse(ticker, h.getBotUsername())}))
 }
@@ -591,11 +596,11 @@ func (h *handler) endSignalGroup(ticker storage.Ticker) error {
 	return signal.NewGroupClientFromSettings(settings).EndGroup(ticker.SignalGroup.GroupID)
 }
 
-// ClearTickerCache clears the cache for the init endpoint of a ticker
-func (h *handler) ClearTickerCache(ticker *storage.Ticker) {
+// clearCache removes the cached public responses for the given websites
+func (h *handler) clearCache(websites []storage.TickerWebsite) {
 	h.cache.Range(func(key, value interface{}) bool {
-		for _, website := range ticker.Websites {
-			if strings.HasPrefix(key.(string), fmt.Sprintf("response:%s:/v1/init", website.Origin)) {
+		for _, website := range websites {
+			if strings.HasPrefix(key.(string), response_cache.KeyPrefix(website.Origin)) {
 				h.cache.Delete(key)
 			}
 		}
