@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"net/http"
 	"time"
 
 	jwt "github.com/appleboy/gin-jwt/v2"
@@ -12,6 +13,8 @@ import (
 )
 
 var log = logger.GetWithPackage("auth")
+
+const sessionVersionClaim = "session_version"
 
 func AuthMiddleware(s storage.Storage, secret string) *jwt.GinJWTMiddleware {
 	config := &jwt.GinJWTMiddleware{
@@ -74,13 +77,23 @@ func Authorizator(s storage.Storage) func(data interface{}, c *gin.Context) bool
 		user, err := s.FindUserByID(id)
 		if err != nil {
 			log.WithError(err).WithField("data", data).Debug("user not found")
+			return false
 		}
 
-		return user.ID != 0
+		// Tokens issued before the claim was introduced belong to version 0
+		sessionVersion, _ := jwt.ExtractClaims(c)[sessionVersionClaim].(float64)
+
+		return user.ID != 0 && int(sessionVersion) == user.SessionVersion
 	}
 }
 
 func Unauthorized(c *gin.Context, code int, message string) {
+	// The middleware uses 403 only when the Authorizator rejects the session. Clients have to
+	// log in again, like with an expired token.
+	if code == http.StatusForbidden {
+		code = http.StatusUnauthorized
+	}
+
 	log.WithFields(map[string]interface{}{"code": code, "message": message, "url": c.Request.URL.String()}).Debug("unauthorized")
 	c.JSON(code, response.ErrorResponse(response.CodeBadCredentials, response.Unauthorized))
 }
@@ -88,9 +101,10 @@ func Unauthorized(c *gin.Context, code int, message string) {
 func FillClaim(data interface{}) jwt.MapClaims {
 	if u, ok := data.(storage.User); ok {
 		return jwt.MapClaims{
-			"id":    u.ID,
-			"email": u.Email,
-			"roles": roles(u),
+			"id":                u.ID,
+			"email":             u.Email,
+			"roles":             roles(u),
+			sessionVersionClaim: u.SessionVersion,
 		}
 	}
 
