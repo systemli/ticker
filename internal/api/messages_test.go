@@ -128,6 +128,22 @@ func (s *MessagesTestSuite) TestPostMessage() {
 		s.True(s.store.AssertExpectations(s.T()))
 	})
 
+	s.Run("when an upload is missing or belongs to another ticker", func() {
+		for _, uploads := range [][]storage.Upload{{}, {{ID: 1, TickerID: 2}}} {
+			s.w = httptest.NewRecorder()
+			s.ctx, _ = gin.CreateTestContext(s.w)
+			s.ctx.Set("ticker", storage.Ticker{ID: 1})
+			s.ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"text":"text","attachments":[1]}`))
+			s.ctx.Request.Header.Add("Content-Type", "application/json")
+			s.store.On("FindUploadsByIDs", []int{1}).Return(uploads, nil).Once()
+			h := s.handler()
+			h.PostMessage(s.ctx)
+
+			s.Equal(http.StatusNotFound, s.w.Code)
+			s.True(s.store.AssertExpectations(s.T()))
+		}
+	})
+
 	s.Run("when database returns error", func() {
 		ticker := storage.Ticker{ID: 1}
 		s.ctx.Set("ticker", ticker)
@@ -135,7 +151,7 @@ func (s *MessagesTestSuite) TestPostMessage() {
 		s.ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(json))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.ctx.AddParam("tickerID", "1")
-		s.store.On("FindUploadsByIDs", []int{1}).Return([]storage.Upload{}, nil).Once()
+		s.store.On("FindUploadsByIDs", []int{1}).Return([]storage.Upload{{ID: 1, TickerID: 1}}, nil).Once()
 		s.store.On("SaveMessage", mock.Anything).Return(errors.New("storage error")).Once()
 		h := s.handler()
 		h.PostMessage(s.ctx)
@@ -151,7 +167,7 @@ func (s *MessagesTestSuite) TestPostMessage() {
 		s.ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(json))
 		s.ctx.Request.Header.Add("Content-Type", "application/json")
 		s.ctx.AddParam("tickerID", "1")
-		s.store.On("FindUploadsByIDs", []int{1}).Return([]storage.Upload{}, nil).Once()
+		s.store.On("FindUploadsByIDs", []int{1}).Return([]storage.Upload{{ID: 1, TickerID: 1}}, nil).Once()
 		s.store.On("SaveMessage", mock.Anything).Return(nil).Once()
 		h := s.handler()
 		h.PostMessage(s.ctx)

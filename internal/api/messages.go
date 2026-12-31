@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 	"github.com/systemli/ticker/internal/api/helper"
@@ -63,6 +64,13 @@ func (h *handler) PostMessage(c *gin.Context) {
 		if err != nil {
 			c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.UploadsNotFound))
 			return
+		}
+
+		for _, id := range body.Attachments {
+			if !slices.ContainsFunc(uploads, func(u storage.Upload) bool { return u.ID == id && u.TickerID == ticker.ID }) {
+				c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeNotFound, response.UploadsNotFound))
+				return
+			}
 		}
 	}
 

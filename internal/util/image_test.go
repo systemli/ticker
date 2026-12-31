@@ -3,6 +3,9 @@ package util_test
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"testing"
 	"time"
@@ -34,6 +37,14 @@ func TestResizeImage(t *testing.T) {
 	if err == nil {
 		t.Fail()
 	}
+}
+
+func TestResizeImageTooLarge(t *testing.T) {
+	var buf bytes.Buffer
+	assert.NoError(t, png.Encode(&buf, image.NewPaletted(image.Rect(0, 0, 8001, 8000), color.Palette{color.Black})))
+
+	_, err := util.ResizeImage(bytes.NewReader(buf.Bytes()), 100)
+	assert.ErrorIs(t, err, util.ErrImageTooLarge)
 }
 
 func TestSaveImage(t *testing.T) {
