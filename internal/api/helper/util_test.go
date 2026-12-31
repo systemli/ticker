@@ -68,6 +68,35 @@ func (s *UtilTestSuite) TestGetOrigin() {
 	})
 }
 
+func (s *UtilTestSuite) TestNormalizeOrigin() {
+	valid := map[string]string{
+		"https://example.org":                 "https://example.org",
+		"https://example.org/":                "https://example.org",
+		" https://example.org ":               "https://example.org",
+		"https://example.org/path?query#hash": "https://example.org",
+		"HTTPS://Example.ORG":                 "https://example.org",
+		"https://example.org:443":             "https://example.org",
+		"http://example.org:80/":              "http://example.org",
+		"http://example.org:443":              "http://example.org:443",
+		"http://localhost:3000/":              "http://localhost:3000",
+		"http://[::1]:80":                     "http://[::1]",
+	}
+	for raw, expected := range valid {
+		s.Run("valid: "+raw, func() {
+			origin, err := NormalizeOrigin(raw)
+			s.NoError(err)
+			s.Equal(expected, origin)
+		})
+	}
+
+	for _, raw := range []string{"", "example.org", "localhost:3000", "https://", "https://:443", "ftp://example.org", "https://exa mple.org"} {
+		s.Run("invalid: "+raw, func() {
+			_, err := NormalizeOrigin(raw)
+			s.Error(err)
+		})
+	}
+}
+
 func (s *UtilTestSuite) TestGetOriginHost() {
 	s.Run("when origin is empty", func() {
 		c := s.buildContext(url.URL{}, http.Header{})
