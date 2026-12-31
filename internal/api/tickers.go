@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/systemli/ticker/internal/bluesky"
 	"github.com/systemli/ticker/internal/signal"
 	"github.com/systemli/ticker/internal/storage"
+	"gorm.io/gorm"
 )
 
 type TickerParam struct {
@@ -195,7 +197,6 @@ func (h *handler) PutTickerWebsites(c *gin.Context) {
 	websites := make([]storage.TickerWebsite, 0)
 	for _, website := range body.Websites {
 		websites = append(websites, storage.TickerWebsite{
-			ID:     website.ID,
 			Origin: website.Origin,
 		})
 	}
@@ -204,6 +205,10 @@ func (h *handler) PutTickerWebsites(c *gin.Context) {
 		err = h.storage.DeleteTickerWebsites(&ticker)
 	} else {
 		err = h.storage.SaveTickerWebsites(&ticker, websites)
+	}
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.WebsiteInUse))
+		return
 	}
 	if err != nil {
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))

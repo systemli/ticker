@@ -15,6 +15,7 @@ const (
 	TooMuchFiles            ErrorMessage = "upload limit exceeded"
 	UserNotFound            ErrorMessage = "user not found"
 	TickerNotFound          ErrorMessage = "ticker not found"
+	WebsiteInUse            ErrorMessage = "website already in use by another ticker"
 	SettingNotFound         ErrorMessage = "setting not found"
 	MessageFetchError       ErrorMessage = "messages couldn't fetched"
 	FormError               ErrorMessage = "invalid form values"

@@ -19,7 +19,7 @@ type SqlStorageTestSuite struct {
 }
 
 func (s *SqlStorageTestSuite) SetupTest() {
-	db, err := gorm.Open(sqlite.Open("file:testdatabase?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open("file:testdatabase?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
 	s.NoError(err)
 
 	s.db = db
@@ -1050,6 +1050,43 @@ func (s *SqlStorageTestSuite) TestSaveTickerWebsites() {
 		err = s.db.Model(&TickerWebsite{}).Count(&count).Error
 		s.NoError(err)
 		s.Equal(int64(0), count)
+	})
+}
+
+func (s *SqlStorageTestSuite) TestSaveTickerWebsitesOfAnotherTicker() {
+	victim := Ticker{Websites: []TickerWebsite{{Origin: "https://victim.example.org"}}}
+	s.NoError(s.db.Create(&victim).Error)
+	ticker := Ticker{Websites: []TickerWebsite{{Origin: "https://own.example.org"}}}
+	s.NoError(s.db.Create(&ticker).Error)
+
+	origins := func(tickerID int) []string {
+		var origins []string
+		s.NoError(s.db.Model(&TickerWebsite{}).Where(EqualTickerID, tickerID).Order("id").Pluck("origin", &origins).Error)
+		return origins
+	}
+
+	s.Run("when origin is used by another ticker", func() {
+		err := s.store.SaveTickerWebsites(&ticker, []TickerWebsite{{Origin: "https://new.example.org"}, {Origin: "https://victim.example.org"}})
+		s.ErrorIs(err, gorm.ErrDuplicatedKey)
+		s.Equal([]string{"https://victim.example.org"}, origins(victim.ID))
+		s.Equal([]string{"https://own.example.org"}, origins(ticker.ID))
+		s.Len(ticker.Websites, 1)
+	})
+
+	s.Run("when id belongs to another ticker", func() {
+		err := s.store.SaveTickerWebsites(&ticker, []TickerWebsite{{ID: victim.Websites[0].ID, Origin: "https://new.example.org"}})
+		s.NoError(err)
+		s.Equal([]string{"https://victim.example.org"}, origins(victim.ID))
+		s.Equal([]string{"https://new.example.org"}, origins(ticker.ID))
+	})
+
+	s.Run("when existing origin is kept and duplicates are submitted", func() {
+		id := ticker.Websites[0].ID
+		err := s.store.SaveTickerWebsites(&ticker, []TickerWebsite{{Origin: "https://new.example.org"}, {Origin: "https://second.example.org"}, {Origin: "https://second.example.org"}})
+		s.NoError(err)
+		s.Equal([]string{"https://new.example.org", "https://second.example.org"}, origins(ticker.ID))
+		s.Len(ticker.Websites, 2)
+		s.Equal(id, ticker.Websites[0].ID)
 	})
 }
 
