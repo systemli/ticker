@@ -78,13 +78,11 @@ func (s *SignalGroupLifecycleTestSuite) request(method, path, body string) *http
 }
 
 func (s *SignalGroupLifecycleTestSuite) mockEndGroup() {
-	for _, method := range []string{"terminateGroup", "quitGroup"} {
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			BodyString(`"method":"` + method + `"`).
-			Reply(200).
-			JSON(map[string]any{"jsonrpc": "2.0", "result": map[string]any{"timestamp": 1}, "id": 1})
-	}
+	gock.New("https://signal-cli.example.org").
+		Post("/api/v1/rpc").
+		BodyString(`"method":"terminateGroup"`).
+		Reply(200).
+		JSON(map[string]any{"jsonrpc": "2.0", "result": map[string]any{"timestamp": 1}, "id": 1})
 }
 
 func (s *SignalGroupLifecycleTestSuite) signalGroups() int64 {

@@ -128,24 +128,27 @@ func (gc *GroupClient) QuitGroup(groupID string) error {
 	return nil
 }
 
-// EndGroup terminates the group for all members and leaves it. signal-cli
+// EndGroup terminates the group for all members. Signal rejects any further
+// change to a terminated group, so it can't be left afterwards. signal-cli
 // before 0.14.8 lacks terminateGroup, so all members are removed instead.
 func (gc *GroupClient) EndGroup(groupID string) error {
 	err := gc.terminateGroup(groupID)
 	if isMethodNotFound(err) {
-		err = gc.RemoveAllMembers(groupID)
+		err = gc.removeMembersAndQuit(groupID)
 	}
 	// The group may already be gone, e.g. by a previous delete attempt
-	if err != nil && !isGroupGone(err) {
-		return err
-	}
-
-	// Leaving a terminated group fails server-side, but the group is gone anyway
-	err = gc.QuitGroup(groupID)
 	if isGroupGone(err) {
 		return nil
 	}
 	return err
+}
+
+func (gc *GroupClient) removeMembersAndQuit(groupID string) error {
+	err := gc.RemoveAllMembers(groupID)
+	if err != nil {
+		return err
+	}
+	return gc.QuitGroup(groupID)
 }
 
 // isGroupGone reports whether signal-cli rejected a call because the group is
