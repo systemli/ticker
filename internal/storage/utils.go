@@ -12,7 +12,8 @@ import (
 func OpenGormDB(dbType, dsn string, log *logrus.Logger) (*gorm.DB, error) {
 	d := dialector(dbType, dsn)
 	db, err := gorm.Open(d, &gorm.Config{
-		Logger: logger.NewGormLogger(log),
+		Logger:         logger.NewGormLogger(log),
+		TranslateError: true,
 	})
 	if err != nil {
 		return nil, err

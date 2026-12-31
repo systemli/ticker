@@ -16,9 +16,11 @@ import (
 	"github.com/mattn/go-mastodon"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+	"github.com/systemli/ticker/internal/api/response"
 	"github.com/systemli/ticker/internal/cache"
 	"github.com/systemli/ticker/internal/config"
 	"github.com/systemli/ticker/internal/storage"
+	"gorm.io/gorm"
 )
 
 type TickerTestSuite struct {
@@ -352,6 +354,20 @@ func (s *TickerTestSuite) TestPutTickerWebsites() {
 		h.PutTickerWebsites(s.ctx)
 
 		s.Equal(http.StatusBadRequest, s.w.Code)
+		s.store.AssertExpectations(s.T())
+	})
+
+	s.Run("when website is used by another ticker", func() {
+		s.ctx.Set("ticker", storage.Ticker{})
+		s.ctx.Request = httptest.NewRequest(http.MethodPut, "/v1/admin/tickers/1/websites", strings.NewReader(`{"websites":[{"id":1,"origin":"https://example.org"}]}`))
+		s.ctx.Request.Header.Add("Content-Type", "application/json")
+		s.store.On("SaveTickerWebsites", mock.Anything, []storage.TickerWebsite{{Origin: "https://example.org"}}).Return(gorm.ErrDuplicatedKey).Once()
+
+		h := s.handler()
+		h.PutTickerWebsites(s.ctx)
+
+		s.Equal(http.StatusBadRequest, s.w.Code)
+		s.Contains(s.w.Body.String(), response.WebsiteInUse)
 		s.store.AssertExpectations(s.T())
 	})
 

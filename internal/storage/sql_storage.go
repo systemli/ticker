@@ -215,34 +215,62 @@ func (s *SqlStorage) DeleteTicker(ticker *Ticker) error {
 	return s.DB.Delete(&ticker).Error
 }
 
-// SaveTickerWebsites saves the websites for a ticker.
-// It will fetch all existing websites and compare them with the new websites.
-// If a website is not in the new websites, it will be deleted.
-// If a website is in the new websites, it will be updated.
-// If a website is not in the existing websites, it will be created.
+// SaveTickerWebsites replaces the websites of a ticker with the given ones.
+// Websites are matched by origin, the given IDs are ignored.
+// It returns gorm.ErrDuplicatedKey if an origin is used by another ticker.
 func (s *SqlStorage) SaveTickerWebsites(ticker *Ticker, websites []TickerWebsite) error {
-	var existingWebsites []TickerWebsite
-	if err := s.DB.Model(ticker).Association("Websites").Find(&existingWebsites); err != nil {
-		return err
-	}
+	saved := make([]TickerWebsite, 0, len(websites))
 
-	for _, existingWebsite := range existingWebsites {
-		var found bool
-		for _, website := range websites {
-			if existingWebsite.Origin == website.Origin {
-				found = true
-				break
-			}
+	err := s.DB.Transaction(func(tx *gorm.DB) error {
+		var existingWebsites []TickerWebsite
+		if err := tx.Where(EqualTickerID, ticker.ID).Find(&existingWebsites).Error; err != nil {
+			return err
 		}
 
-		if !found {
-			if err := s.DB.Delete(&existingWebsite).Error; err != nil {
+		wanted := make(map[string]bool, len(websites))
+		for _, website := range websites {
+			wanted[website.Origin] = true
+		}
+
+		existing := make(map[string]TickerWebsite, len(existingWebsites))
+		for _, website := range existingWebsites {
+			if wanted[website.Origin] {
+				existing[website.Origin] = website
+				continue
+			}
+
+			if err := tx.Delete(&website).Error; err != nil {
 				return err
 			}
 		}
+
+		for _, website := range websites {
+			if !wanted[website.Origin] {
+				continue
+			}
+			wanted[website.Origin] = false
+
+			current, found := existing[website.Origin]
+			if !found {
+				// Don't use Association() here: it upserts, which would move a
+				// website of another ticker to this one instead of failing.
+				current = TickerWebsite{TickerID: ticker.ID, Origin: website.Origin}
+				if err := tx.Create(&current).Error; err != nil {
+					return err
+				}
+			}
+			saved = append(saved, current)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
-	return s.DB.Model(ticker).Association("Websites").Replace(websites)
+	ticker.Websites = saved
+
+	return nil
 }
 
 func (s *SqlStorage) DeleteTickerWebsites(ticker *Ticker) error {
