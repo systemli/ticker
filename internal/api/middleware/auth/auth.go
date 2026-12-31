@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/rand"
 	"errors"
 	"net/http"
 	"time"
@@ -22,10 +23,6 @@ const (
 	sessionVersionClaim = "session_version"
 	loginTimeClaim      = "auth_time"
 )
-
-// unknownUser makes a login with an unknown email take as long as one with a wrong password,
-// otherwise the response time reveals which accounts exist. The cost must match bcrypt.DefaultCost.
-var unknownUser = storage.User{EncryptedPassword: "$2a$10$ABWkDYy2aYdMDZOgFvAjke8cka4GptDuXUKAAnl1Ps/ywPUONGtYK"}
 
 func AuthMiddleware(s storage.Storage, secret string) *jwt.GinJWTMiddleware {
 	config := &jwt.GinJWTMiddleware{
@@ -65,6 +62,13 @@ func remainingLifetime(data interface{}) time.Duration {
 }
 
 func Authenticator(s storage.Storage) func(c *gin.Context) (interface{}, error) {
+	// A login with an unknown email must take as long as one with a wrong password, otherwise the
+	// response time reveals which accounts exist.
+	unknownUser, err := storage.NewUser("", rand.Text())
+	if err != nil {
+		log.WithError(err).Fatal("failed to hash the password for unknown users")
+	}
+
 	return func(c *gin.Context) (interface{}, error) {
 		type login struct {
 			Username string `form:"username" json:"username" binding:"required"`
