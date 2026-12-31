@@ -52,7 +52,7 @@ ticker run --config config.yml
 openssl rand -hex 32
 ```
 
-When `secret` is unset the API generates a random one **on every start**. Tokens issued before a
+When `secret` is unset or empty the API generates a random one **on every start**. Tokens issued before a
 restart become invalid, so everyone is logged out whenever the process restarts. Set it once and
 treat it like a password: changing it later invalidates all existing sessions.
 
