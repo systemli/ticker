@@ -56,6 +56,10 @@ When `secret` is unset the API generates a random one **on every start**. Tokens
 restart become invalid, so everyone is logged out whenever the process restarts. Set it once and
 treat it like a password: changing it later invalidates all existing sessions.
 
+Sessions last 7 days from the login. To end all sessions of a single user earlier, for example after
+a device was lost, change the user's password: as an admin in the admin interface or with
+`ticker user password`.
+
 There is no `TICKER_SECRET_FILE` mechanism, so Docker or Swarm secrets cannot be injected as files.
 Either pass the value as an environment variable or mount a full `config.yml`.
 

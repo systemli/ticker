@@ -7,6 +7,7 @@ import (
 
 	jwt "github.com/appleboy/gin-jwt/v2"
 	"github.com/gin-gonic/gin"
+	gojwt "github.com/golang-jwt/jwt/v4"
 	"github.com/systemli/ticker/internal/api/response"
 	"github.com/systemli/ticker/internal/logger"
 	"github.com/systemli/ticker/internal/storage"
@@ -14,14 +15,20 @@ import (
 
 var log = logger.GetWithPackage("auth")
 
-const sessionVersionClaim = "session_version"
+const (
+	// sessionLifetime counts from the login. Refreshing a token does not extend it.
+	sessionLifetime = 7 * 24 * time.Hour
+
+	sessionVersionClaim = "session_version"
+	loginTimeClaim      = "auth_time"
+)
 
 func AuthMiddleware(s storage.Storage, secret string) *jwt.GinJWTMiddleware {
 	config := &jwt.GinJWTMiddleware{
 		Realm:         "ticker admin",
 		Key:           []byte(secret),
-		Timeout:       time.Hour * 24,
-		MaxRefresh:    time.Hour * 24,
+		TimeoutFunc:   remainingLifetime,
+		MaxRefresh:    sessionLifetime,
 		Authenticator: Authenticator(s),
 		Authorizator:  Authorizator(s),
 		Unauthorized:  Unauthorized,
@@ -37,6 +44,20 @@ func AuthMiddleware(s storage.Storage, secret string) *jwt.GinJWTMiddleware {
 	}
 
 	return middleware
+}
+
+func remainingLifetime(data interface{}) time.Duration {
+	// Not the MapClaims of gin-jwt, it passes the type of the underlying library
+	claims, _ := data.(gojwt.MapClaims)
+
+	switch loginTime := claims[loginTimeClaim].(type) {
+	case int64:
+		return time.Until(time.Unix(loginTime, 0).Add(sessionLifetime))
+	case float64: // parsed from a token
+		return time.Until(time.Unix(int64(loginTime), 0).Add(sessionLifetime))
+	default:
+		return 0
+	}
 }
 
 func Authenticator(s storage.Storage) func(c *gin.Context) (interface{}, error) {
@@ -105,6 +126,7 @@ func FillClaim(data interface{}) jwt.MapClaims {
 			"email":             u.Email,
 			"roles":             roles(u),
 			sessionVersionClaim: u.SessionVersion,
+			loginTimeClaim:      time.Now().Unix(),
 		}
 	}
 

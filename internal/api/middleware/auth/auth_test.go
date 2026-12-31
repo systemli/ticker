@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	jwt "github.com/appleboy/gin-jwt/v2"
 	"github.com/gin-gonic/gin"
@@ -144,6 +145,9 @@ func (s *AuthTestSuite) TestFillClaims() {
 		user := storage.User{ID: 1, Email: "user@systemli.org", IsSuperAdmin: true, SessionVersion: 3}
 		claims := FillClaim(user)
 
+		s.InDelta(time.Now().Unix(), claims["auth_time"], 5)
+		delete(claims, "auth_time")
+
 		s.Equal(jwt.MapClaims{"id": 1, "email": "user@systemli.org", "roles": []string{"user", "admin"}, "session_version": 3}, claims)
 	})
 }
@@ -177,6 +181,30 @@ func (s *AuthTestSuite) TestSession() {
 		s.NoError(json.Unmarshal(w.Body.Bytes(), &res))
 		return w.Code, res.Token
 	}
+
+	s.Run("lasts 7 days from the login, also when refreshed", func() {
+		loginTime := time.Now().Add(-6 * 24 * time.Hour)
+		claims := FillClaim(user)
+		claims["auth_time"] = loginTime.Unix()
+		middleware.PayloadFunc = func(interface{}) jwt.MapClaims { return claims }
+		defer func() { middleware.PayloadFunc = FillClaim }()
+
+		token, expire, err := middleware.TokenGenerator(user)
+		s.NoError(err)
+		s.WithinDuration(loginTime.Add(7*24*time.Hour), expire, 5*time.Second)
+
+		code, refreshed := request(http.MethodGet, "/admin/refresh_token", token, "")
+		s.Equal(http.StatusOK, code)
+		parsed, err := middleware.ParseTokenString(refreshed)
+		s.NoError(err)
+		s.InDelta(expire.Unix(), jwt.ExtractClaimsFromToken(parsed)["exp"], 5)
+
+		claims["auth_time"] = time.Now().Add(-8 * 24 * time.Hour).Unix()
+		token, _, err = middleware.TokenGenerator(user)
+		s.NoError(err)
+		code, _ = request(http.MethodGet, "/admin/refresh_token", token, "")
+		s.Equal(http.StatusUnauthorized, code)
+	})
 
 	s.Run("ends when the password is changed", func() {
 		code, token := request(http.MethodPost, "/login", "", `{"username": "user@systemli.org", "password": "password"}`)
