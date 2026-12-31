@@ -83,7 +83,7 @@ var (
 				log.Fatal("password is required")
 			}
 
-			user, err := store.FindUserByEmail(email)
+			user, err := store.FindUserByEmail(email, storage.WithTickers())
 			if err != nil {
 				log.WithError(err).Fatal("could not find user")
 			}
