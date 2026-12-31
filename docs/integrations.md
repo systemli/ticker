@@ -121,6 +121,10 @@ and `account` are set; `avatar` is optional.
 you can publish. Ticker admins can be promoted to group admins. Messages posted to the ticker are
 sent to the group, and deleting a message removes it there too.
 
+Deleting or resetting a ticker ends its Signal group for all members. If signal-cli can't be reached,
+the ticker is kept and an error is shown. If Signal is no longer configured, the ticker is deleted
+and the group is left behind.
+
 ## Mastodon
 
 Configured entirely per ticker: the server URL and the application credentials. Register an

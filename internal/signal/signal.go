@@ -3,13 +3,19 @@ package signal
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/systemli/ticker/internal/storage"
 	"github.com/ybbus/jsonrpc/v3"
 )
+
+// Sending to large groups or with attachments is slow, so keep this generous.
+const requestTimeout = 60 * time.Second
 
 type GroupMember struct {
 	Number string `json:"number"`
@@ -34,8 +40,50 @@ func NewGroupClientFromSettings(settings storage.SignalGroupSettings) *GroupClie
 	return &GroupClient{settings, client}
 }
 
-func (gc *GroupClient) CreateOrUpdateGroup(t *storage.Ticker) error {
-	params := map[string]interface{}{
+// CreateGroup creates a group for the ticker and sets its ID and invite link.
+// If the invite link can't be fetched, the new group is ended again.
+func (gc *GroupClient) CreateGroup(t *storage.Ticker) error {
+	var response struct {
+		GroupID string `json:"groupId"`
+	}
+	params := gc.groupParams(t)
+	err := gc.client.CallFor(context.Background(), &response, "updateGroup", &params)
+	if err != nil {
+		return err
+	}
+	if response.GroupID == "" {
+		return errors.New("unable to create group")
+	}
+
+	inviteLink, err := gc.getInviteLink(response.GroupID)
+	if err != nil {
+		if endErr := gc.EndGroup(response.GroupID); endErr != nil {
+			return fmt.Errorf("%w (failed to clean up group %s: %w)", err, response.GroupID, endErr)
+		}
+		return err
+	}
+
+	t.SignalGroup.GroupID = response.GroupID
+	t.SignalGroup.GroupInviteLink = inviteLink
+
+	return nil
+}
+
+// UpdateGroup applies the ticker details and the default settings to its group.
+func (gc *GroupClient) UpdateGroup(t *storage.Ticker) error {
+	if !t.SignalGroup.Connected() {
+		return errors.New("signal group not connected")
+	}
+
+	params := gc.groupParams(t)
+	params["group-id"] = t.SignalGroup.GroupID
+
+	var response any
+	return gc.client.CallFor(context.Background(), &response, "updateGroup", &params)
+}
+
+func (gc *GroupClient) groupParams(t *storage.Ticker) map[string]any {
+	return map[string]any{
 		"account":                   gc.settings.Account,
 		"name":                      t.Title,
 		"description":               t.Description,
@@ -46,38 +94,18 @@ func (gc *GroupClient) CreateOrUpdateGroup(t *storage.Ticker) error {
 		"setPermissionSendMessages": "only-admins",
 		"expiration":                86400,
 	}
-	if t.SignalGroup.GroupID != "" {
-		params["group-id"] = t.SignalGroup.GroupID
-	}
+}
 
-	var response struct {
-		GroupID   string `json:"groupId"`
-		Timestamp int    `json:"timestamp"`
-	}
-	err := gc.client.CallFor(context.Background(), &response, "updateGroup", &params)
+func (gc *GroupClient) getInviteLink(groupID string) (string, error) {
+	g, err := gc.getGroup(groupID)
 	if err != nil {
-		return err
-	}
-	if t.SignalGroup.GroupID == "" {
-		// Set GroupID for newly created group
-		t.SignalGroup.GroupID = response.GroupID
-	}
-
-	if t.SignalGroup.GroupID == "" {
-		return errors.New("unable to create or update group")
-	}
-
-	g, err := gc.getGroup(t.SignalGroup.GroupID)
-	if err != nil {
-		return err
+		return "", err
 	}
 	if g.GroupInviteLink == "" {
-		return errors.New("unable to get group invite link")
+		return "", errors.New("unable to get group invite link")
 	}
 
-	t.SignalGroup.GroupInviteLink = g.GroupInviteLink
-
-	return nil
+	return g.GroupInviteLink, nil
 }
 
 func (gc *GroupClient) QuitGroup(groupID string) error {
@@ -107,22 +135,30 @@ func (gc *GroupClient) EndGroup(groupID string) error {
 	if isMethodNotFound(err) {
 		err = gc.RemoveAllMembers(groupID)
 	}
-	// The group may already be terminated, e.g. by a previous delete attempt
-	if err != nil && !isGroupTerminated(err) {
+	// The group may already be gone, e.g. by a previous delete attempt
+	if err != nil && !isGroupGone(err) {
 		return err
 	}
 
 	// Leaving a terminated group fails server-side, but the group is gone anyway
 	err = gc.QuitGroup(groupID)
-	if isGroupTerminated(err) {
+	if isGroupGone(err) {
 		return nil
 	}
 	return err
 }
 
-func isGroupTerminated(err error) bool {
+// isGroupGone reports whether signal-cli rejected a call because the group is
+// terminated, unknown to the account or the account is no longer a member.
+func isGroupGone(err error) bool {
 	var rpcErr *jsonrpc.RPCError
-	return errors.As(err, &rpcErr) && strings.Contains(rpcErr.Message, "GroupTerminatedException")
+	if !errors.As(err, &rpcErr) {
+		return false
+	}
+
+	return strings.Contains(rpcErr.Message, "GroupTerminatedException") ||
+		strings.Contains(rpcErr.Message, "Group not found") ||
+		strings.Contains(rpcErr.Message, "User is not a member in group")
 }
 
 func (gc *GroupClient) terminateGroup(groupID string) error {
@@ -263,5 +299,7 @@ func (gc *GroupClient) removeMembers(groupId string, numbers []string) error {
 }
 
 func ClientFromSettings(settings storage.SignalGroupSettings) jsonrpc.RPCClient {
-	return jsonrpc.NewClient(settings.ApiUrl)
+	return jsonrpc.NewClientWithOpts(settings.ApiUrl, &jsonrpc.RPCClientOpts{
+		HTTPClient: &http.Client{Timeout: requestTimeout},
+	})
 }

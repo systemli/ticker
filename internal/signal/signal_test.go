@@ -36,216 +36,114 @@ func (s *GroupClientTestSuite) TestNewGroupClientFromSettings() {
 	s.NotNil(gc.client)
 }
 
-func (s *GroupClientTestSuite) TestCreateOrUpdateGroup() {
-	s.Run("creates a new group", func() {
-		gc := s.newClient()
-		ticker := &storage.Ticker{
-			Title:       "Test Ticker",
-			Description: "Test Description",
-			SignalGroup: storage.TickerSignalGroup{},
-		}
+func (s *GroupClientTestSuite) mockRPC(method string, body map[string]any) {
+	gock.New("https://signal-cli.example.org").
+		Post("/api/v1/rpc").
+		BodyString(`"method":"` + method + `"`).
+		Reply(200).
+		JSON(body)
+}
 
-		// updateGroup call
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"groupId":   "new-group-id",
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
-		// listGroups call
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": []map[string]interface{}{
-					{
-						"id":              "new-group-id",
-						"name":            "Test Ticker",
-						"description":     "Test Description",
-						"groupInviteLink": "https://signal.group/#example-link",
-					},
-				},
-				"id": 2,
-			})
+func rpcResult(result any) map[string]any {
+	return map[string]any{"jsonrpc": "2.0", "result": result, "id": 1}
+}
 
-		err := gc.CreateOrUpdateGroup(ticker)
+func rpcError(message string) map[string]any {
+	return map[string]any{"jsonrpc": "2.0", "error": map[string]any{"code": -1, "message": message}, "id": 1}
+}
+
+func (s *GroupClientTestSuite) TestCreateGroup() {
+	s.Run("happy path", func() {
+		ticker := &storage.Ticker{Title: "Test Ticker", Description: "Test Description"}
+		s.mockRPC("updateGroup", rpcResult(map[string]any{"groupId": "new-group-id", "timestamp": 1}))
+		s.mockRPC("listGroups", rpcResult([]map[string]any{{"id": "new-group-id", "groupInviteLink": "https://signal.group/#example-link"}}))
+
+		err := s.newClient().CreateGroup(ticker)
 		s.NoError(err)
 		s.Equal("new-group-id", ticker.SignalGroup.GroupID)
 		s.Equal("https://signal.group/#example-link", ticker.SignalGroup.GroupInviteLink)
 		s.True(gock.IsDone())
 	})
 
-	s.Run("updates an existing group", func() {
-		gc := s.newClient()
-		ticker := &storage.Ticker{
-			Title:       "Updated Ticker",
-			Description: "Updated Description",
-			SignalGroup: storage.TickerSignalGroup{
-				GroupID: "existing-group-id",
-			},
-		}
+	s.Run("when updateGroup fails", func() {
+		ticker := &storage.Ticker{}
+		gock.New("https://signal-cli.example.org").Post("/api/v1/rpc").Reply(500)
 
-		// updateGroup call
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"groupId":   "existing-group-id",
-					"timestamp": 2,
-				},
-				"id": 1,
-			})
-		// listGroups call
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": []map[string]interface{}{
-					{
-						"id":              "existing-group-id",
-						"name":            "Updated Ticker",
-						"description":     "Updated Description",
-						"groupInviteLink": "https://signal.group/#updated-link",
-					},
-				},
-				"id": 2,
-			})
-
-		err := gc.CreateOrUpdateGroup(ticker)
-		s.NoError(err)
-		s.Equal("existing-group-id", ticker.SignalGroup.GroupID)
-		s.Equal("https://signal.group/#updated-link", ticker.SignalGroup.GroupInviteLink)
+		s.Error(s.newClient().CreateGroup(ticker))
+		s.False(ticker.SignalGroup.Connected())
 		s.True(gock.IsDone())
 	})
 
-	s.Run("returns error when updateGroup RPC fails", func() {
-		gc := s.newClient()
-		ticker := &storage.Ticker{
-			Title:       "Test Ticker",
-			Description: "Test Description",
-			SignalGroup: storage.TickerSignalGroup{},
-		}
+	s.Run("when response has no group id", func() {
+		ticker := &storage.Ticker{}
+		s.mockRPC("updateGroup", rpcResult(map[string]any{"timestamp": 1}))
 
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(500)
-
-		err := gc.CreateOrUpdateGroup(ticker)
-		s.Error(err)
+		s.EqualError(s.newClient().CreateGroup(ticker), "unable to create group")
 		s.True(gock.IsDone())
 	})
 
-	s.Run("returns error when response has no groupId and ticker has no groupId", func() {
-		gc := s.newClient()
-		ticker := &storage.Ticker{
-			Title:       "Test Ticker",
-			Description: "Test Description",
-			SignalGroup: storage.TickerSignalGroup{},
-		}
+	s.Run("when the invite link is missing it ends the new group", func() {
+		ticker := &storage.Ticker{}
+		s.mockRPC("updateGroup", rpcResult(map[string]any{"groupId": "new-group-id"}))
+		s.mockRPC("listGroups", rpcResult([]map[string]any{{"id": "new-group-id"}}))
+		s.mockRPC("terminateGroup", rpcResult(map[string]any{"timestamp": 1}))
+		s.mockRPC("quitGroup", rpcResult(map[string]any{"timestamp": 1}))
 
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"groupId":   "",
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
-
-		err := gc.CreateOrUpdateGroup(ticker)
-		s.Error(err)
-		s.Equal("unable to create or update group", err.Error())
+		s.EqualError(s.newClient().CreateGroup(ticker), "unable to get group invite link")
+		s.False(ticker.SignalGroup.Connected())
 		s.True(gock.IsDone())
 	})
 
-	s.Run("returns error when listGroups fails", func() {
-		gc := s.newClient()
-		ticker := &storage.Ticker{
-			Title:       "Test Ticker",
-			Description: "Test Description",
-			SignalGroup: storage.TickerSignalGroup{
-				GroupID: "existing-group-id",
-			},
-		}
+	s.Run("when ending the new group fails it reports the group id", func() {
+		ticker := &storage.Ticker{}
+		s.mockRPC("updateGroup", rpcResult(map[string]any{"groupId": "new-group-id"}))
+		s.mockRPC("listGroups", rpcResult([]map[string]any{}))
+		s.mockRPC("terminateGroup", rpcError("failed"))
 
-		// updateGroup succeeds
+		s.ErrorContains(s.newClient().CreateGroup(ticker), "new-group-id")
+		s.True(gock.IsDone())
+	})
+}
+
+func (s *GroupClientTestSuite) TestUpdateGroup() {
+	ticker := &storage.Ticker{Title: "Updated", SignalGroup: storage.TickerSignalGroup{GroupID: "existing-group-id"}}
+
+	s.Run("happy path", func() {
 		gock.New("https://signal-cli.example.org").
 			Post("/api/v1/rpc").
+			BodyString(`"group-id":"existing-group-id"`).
 			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"groupId":   "existing-group-id",
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
-		// listGroups fails
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(500)
+			JSON(rpcResult(map[string]any{"timestamp": 1}))
 
-		err := gc.CreateOrUpdateGroup(ticker)
-		s.Error(err)
+		s.NoError(s.newClient().UpdateGroup(ticker))
 		s.True(gock.IsDone())
 	})
 
-	s.Run("returns error when group has no invite link", func() {
-		gc := s.newClient()
-		ticker := &storage.Ticker{
-			Title:       "Test Ticker",
-			Description: "Test Description",
-			SignalGroup: storage.TickerSignalGroup{
-				GroupID: "existing-group-id",
-			},
-		}
+	s.Run("when updateGroup fails", func() {
+		s.mockRPC("updateGroup", rpcError("failed"))
 
-		// updateGroup succeeds
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": map[string]interface{}{
-					"groupId":   "existing-group-id",
-					"timestamp": 1,
-				},
-				"id": 1,
-			})
-		// listGroups returns group without invite link
-		gock.New("https://signal-cli.example.org").
-			Post("/api/v1/rpc").
-			Reply(200).
-			JSON(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"result": []map[string]interface{}{
-					{
-						"id":              "existing-group-id",
-						"name":            "Test Ticker",
-						"description":     "Test Description",
-						"groupInviteLink": "",
-					},
-				},
-				"id": 2,
-			})
-
-		err := gc.CreateOrUpdateGroup(ticker)
-		s.Error(err)
-		s.Equal("unable to get group invite link", err.Error())
+		s.Error(s.newClient().UpdateGroup(ticker))
 		s.True(gock.IsDone())
 	})
+
+	s.Run("when no group is connected", func() {
+		s.Error(s.newClient().UpdateGroup(&storage.Ticker{}))
+	})
+}
+
+func (s *GroupClientTestSuite) TestEndGroupWhenGroupIsGone() {
+	for _, message := range []string{
+		"Failed to terminate group: Group not found: group-id-123",
+		"Failed to terminate group: User is not a member in group: Example (group-id-123)",
+	} {
+		s.Run(message, func() {
+			s.mockRPC("terminateGroup", rpcError(message))
+			s.mockRPC("quitGroup", rpcError("Failed to send to group: Group not found: group-id-123"))
+
+			s.NoError(s.newClient().EndGroup("group-id-123"))
+			s.True(gock.IsDone())
+		})
+	}
 }
 
 func (s *GroupClientTestSuite) TestQuitGroup() {

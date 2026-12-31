@@ -128,12 +128,8 @@ func (h *handler) PutTicker(c *gin.Context) {
 		return
 	}
 
-	err = h.bridges.Update(ticker)
-	if err != nil {
-		log.WithError(err).Error("failed to update ticker in bridges")
-		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.BridgeError))
-		return
-	}
+	// An unreachable bridge must not prevent editing the ticker
+	_ = h.bridges.Update(ticker)
 
 	err = h.storage.SaveTicker(&ticker)
 	if err != nil {
@@ -414,18 +410,25 @@ func (h *handler) PutTickerSignalGroup(c *gin.Context) {
 		return
 	}
 
-	settings := h.storage.GetSignalGroupSettings()
-	groupClient := signal.NewGroupClientFromSettings(settings)
-	err = groupClient.CreateOrUpdateGroup(&ticker)
-	if err != nil {
-		log.WithError(err).Error("failed to create or update group")
-		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.SignalGroupError))
-		return
+	groupClient := signal.NewGroupClientFromSettings(h.storage.GetSignalGroupSettings())
+	created := !ticker.SignalGroup.Connected()
+	if created {
+		err = groupClient.CreateGroup(&ticker)
+		if err != nil {
+			log.WithError(err).WithField("ticker_id", ticker.ID).Error("failed to create signal group")
+			c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.SignalGroupError))
+			return
+		}
 	}
 	ticker.SignalGroup.Active = body.Active
 
 	err = h.storage.SaveTicker(&ticker)
 	if err != nil {
+		if created {
+			if endErr := groupClient.EndGroup(ticker.SignalGroup.GroupID); endErr != nil {
+				log.WithError(endErr).WithField("group_id", ticker.SignalGroup.GroupID).Error("failed to clean up signal group")
+			}
+		}
 		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.StorageError))
 		return
 	}
@@ -440,9 +443,7 @@ func (h *handler) DeleteTickerSignalGroup(c *gin.Context) {
 		return
 	}
 
-	settings := h.storage.GetSignalGroupSettings()
-	groupClient := signal.NewGroupClientFromSettings(settings)
-
+	groupClient := signal.NewGroupClientFromSettings(h.storage.GetSignalGroupSettings())
 	err = groupClient.EndGroup(ticker.SignalGroup.GroupID)
 	if err != nil {
 		log.WithError(err).Error("failed to end signal group")
@@ -463,6 +464,11 @@ func (h *handler) PutTickerSignalGroupAdmin(c *gin.Context) {
 	ticker, err := helper.Ticker(c)
 	if err != nil {
 		c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
+		return
+	}
+
+	if !ticker.SignalGroup.Connected() {
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.SignalGroupNotConnected))
 		return
 	}
 
@@ -492,6 +498,13 @@ func (h *handler) DeleteTicker(c *gin.Context) {
 	ticker, err := helper.Ticker(c)
 	if err != nil {
 		c.JSON(http.StatusNotFound, response.ErrorResponse(response.CodeDefault, response.TickerNotFound))
+		return
+	}
+
+	err = h.endSignalGroup(ticker)
+	if err != nil {
+		log.WithError(err).WithField("ticker_id", ticker.ID).Error("failed to end signal group")
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.SignalGroupDeleteError))
 		return
 	}
 
@@ -541,6 +554,13 @@ func (h *handler) ResetTicker(c *gin.Context) {
 		return
 	}
 
+	err = h.endSignalGroup(ticker)
+	if err != nil {
+		log.WithError(err).WithField("ticker_id", ticker.ID).Error("failed to end signal group")
+		c.JSON(http.StatusBadRequest, response.ErrorResponse(response.CodeDefault, response.SignalGroupDeleteError))
+		return
+	}
+
 	err = h.storage.ResetTicker(&ticker)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, response.ErrorResponse(response.CodeDefault, response.StorageError))
@@ -550,6 +570,23 @@ func (h *handler) ResetTicker(c *gin.Context) {
 	h.ClearTickerCache(&ticker)
 
 	c.JSON(http.StatusOK, response.SuccessResponse(map[string]interface{}{"ticker": response.TickerResponse(ticker, h.getBotUsername())}))
+}
+
+// endSignalGroup ends the Signal group of a ticker that is about to be deleted
+// or reset. Without Signal settings the group is unreachable, which must not
+// make the ticker undeletable.
+func (h *handler) endSignalGroup(ticker storage.Ticker) error {
+	if !ticker.SignalGroup.Connected() {
+		return nil
+	}
+
+	settings := h.storage.GetSignalGroupSettings()
+	if !settings.Enabled() {
+		log.WithField("ticker_id", ticker.ID).WithField("group_id", ticker.SignalGroup.GroupID).Warn("signal is not configured, leaving signal group behind")
+		return nil
+	}
+
+	return signal.NewGroupClientFromSettings(settings).EndGroup(ticker.SignalGroup.GroupID)
 }
 
 // ClearTickerCache clears the cache for the init endpoint of a ticker
