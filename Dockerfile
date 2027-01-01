@@ -1,4 +1,4 @@
-FROM alpine:3.24.1 as build
+FROM alpine:3.25.1 as build
 
 ENV USER=ticker
 ENV UID=10001
