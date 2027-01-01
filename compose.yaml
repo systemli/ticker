@@ -62,7 +62,7 @@ services:
   # Docker creates a fresh named volume owned by root, so without this the
   # uploads directory is not writable and every upload fails.
   ticker-init:
-    image: alpine:3.24
+    image: alpine:3.25
     user: root
     command: ["sh", "-c", "mkdir -p /data/uploads && chown -R 10001 /data && chmod -R u+rwX /data"]
     volumes:
